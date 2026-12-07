@@ -72,7 +72,7 @@ function _ash_ensure_broker
 			if test -n "$broker_candidate"
 				set broker_candidate_version (command "$broker_candidate" --version 2>/dev/null)
 			end
-			if test -n "$broker_candidate"; and test -n "$broker_candidate_version"; and test "$ASH_BROKER_CHECKED_VERSION" != "$broker_candidate_version"
+			if test -n "$broker_candidate"; and test -n "$broker_candidate_version"
 				set -l running_broker_version (command "$broker_candidate" --status 2>/dev/null)
 				if test -n "$running_broker_version"
 					if test "$running_broker_version" = "$broker_candidate_version"
@@ -84,19 +84,17 @@ function _ash_ensure_broker
 					end
 				end
 			end
-			return 0
+			if test -n "$broker_candidate_version"; and test "$ASH_BROKER_CHECKED_VERSION" = "$broker_candidate_version"
+				return 0
+			end
 		end
 	end
 
+	set -e ASH_BROKER_SOCKET ASH_BROKER_TOKEN ASH_BROKER_PID ASH_BROKER_CHECKED_VERSION
 	set -l runtime_dir "$__ash_runtime_dir"
-	set -l session_id ""
-	if set -q ASH_SESSION_ID; and test -n "$ASH_SESSION_ID"
-		set session_id "$ASH_SESSION_ID"
-	else
-		set session_id (command head -c 100 /dev/urandom | command tr -dc 'a-zA-Z0-9' | command fold -w 16 | command head -n 1)
-		test -n "$session_id"; or return 1
-		set -gx ASH_SESSION_ID "$session_id"
-	end
+	set -l session_id (command head -c 100 /dev/urandom | command tr -dc 'a-zA-Z0-9' | command fold -w 16 | command head -n 1)
+	test -n "$session_id"; or return 1
+	set -gx ASH_SESSION_ID "$session_id"
 	set -l socket_path "$runtime_dir/$session_id.sock"
 	command mkdir -p -m 700 "$runtime_dir"; or return 1
 	set -l token (command head -c 32 /dev/urandom | command od -An -tx1 | string replace -a ' ' '' | string join '')
@@ -173,6 +171,15 @@ function ash
 	end
 	if test (count $argv) -ge 2; and test "$argv[1]" = mcp; and test "$argv[2]" = add
 		_ash_prepare_prompt
+		_ash_ensure_broker >/dev/null 2>&1
+		if set -q ASH_BROKER_LEASE
+			touch "$ASH_BROKER_LEASE"
+		end
+	else
+		_ash_ensure_broker >/dev/null 2>&1
+		if set -q ASH_BROKER_LEASE
+			touch "$ASH_BROKER_LEASE"
+		end
 	end
 	command ash $argv
 end

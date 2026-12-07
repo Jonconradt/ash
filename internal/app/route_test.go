@@ -227,15 +227,15 @@ func TestUnixShellBootstrapAssetsSupportBrokerVersionRefresh(t *testing.T) {
 	}{
 		{
 			path: "ash_bootstrap/.ash_bashrc",
-			want: []string{"--status", "--restart", "ASH_BROKER_CHECKED_VERSION", "running_broker_version"},
+			want: []string{"--status", "--restart", "ASH_BROKER_CHECKED_VERSION", "running_broker_version", "unset ASH_BROKER_SOCKET ASH_BROKER_TOKEN ASH_BROKER_PID ASH_BROKER_CHECKED_VERSION", "_ash_ensure_broker >/dev/null 2>&1"},
 		},
 		{
 			path: "ash_bootstrap/.ash_zshrc",
-			want: []string{"--status", "--restart", "ASH_BROKER_CHECKED_VERSION", "running_broker_version"},
+			want: []string{"--status", "--restart", "ASH_BROKER_CHECKED_VERSION", "running_broker_version", "unset ASH_BROKER_SOCKET ASH_BROKER_TOKEN ASH_BROKER_PID ASH_BROKER_CHECKED_VERSION", "_ash_ensure_broker >/dev/null 2>&1"},
 		},
 		{
 			path: "ash_bootstrap/.ash_fish.fish",
-			want: []string{"--status", "--restart", "ASH_BROKER_CHECKED_VERSION", "running_broker_version"},
+			want: []string{"--status", "--restart", "ASH_BROKER_CHECKED_VERSION", "running_broker_version", "set -e ASH_BROKER_SOCKET ASH_BROKER_TOKEN ASH_BROKER_PID ASH_BROKER_CHECKED_VERSION", "_ash_ensure_broker >/dev/null 2>&1"},
 		},
 	}
 	for _, tc := range cases {

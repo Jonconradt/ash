@@ -26,12 +26,6 @@ fi
 _ash_ensure_broker() {
 	local mcp_credential_key="${ASH_MCP_CREDENTIAL_KEY:-}"
 	unset ASH_MCP_CREDENTIAL_KEY
-	local session_id="${ASH_SESSION_ID:-}"
-	if [[ -z "$session_id" ]]; then
-		session_id="$(head -c 100 /dev/urandom | LC_ALL=C tr -dc 'a-zA-Z0-9' | fold -w 16 | head -n 1)"
-		[[ -n "$session_id" ]] || return 1
-		export ASH_SESSION_ID="$session_id"
-	fi
 	[[ -n "${ASH_AI_ENDPOINT:-}" && -n "${ASH_AI_MODEL:-}" ]] || return 1
 	# Without this probe a missing ash-broker reaches command_not_found_handle, which
 	# would forward the broker's own command line to the AI as a prompt.
@@ -40,7 +34,7 @@ _ash_ensure_broker() {
 		local broker_candidate broker_candidate_version running_broker_version
 		broker_candidate="$(type -P ash-broker 2>/dev/null)"
 		broker_candidate_version="$(command "$broker_candidate" --version 2>/dev/null)" || broker_candidate_version=""
-		if [[ -n "$broker_candidate" && -n "$broker_candidate_version" && "${ASH_BROKER_CHECKED_VERSION:-}" != "$broker_candidate_version" ]]; then
+		if [[ -n "$broker_candidate" && -n "$broker_candidate_version" ]]; then
 			running_broker_version="$(command "$broker_candidate" --status 2>/dev/null)" || running_broker_version=""
 			if [[ -n "$running_broker_version" ]]; then
 				if [[ "$running_broker_version" == "$broker_candidate_version" ]]; then
@@ -52,8 +46,15 @@ _ash_ensure_broker() {
 				fi
 			fi
 		fi
-		return 0
+		if [[ "${ASH_BROKER_CHECKED_VERSION:-}" == "$broker_candidate_version" ]]; then
+			return 0
+		fi
 	fi
+	unset ASH_BROKER_SOCKET ASH_BROKER_TOKEN ASH_BROKER_PID ASH_BROKER_CHECKED_VERSION
+	local session_id
+	session_id="$(head -c 100 /dev/urandom | LC_ALL=C tr -dc 'a-zA-Z0-9' | fold -w 16 | head -n 1)"
+	[[ -n "$session_id" ]] || return 1
+	export ASH_SESSION_ID="$session_id"
 	local runtime_dir="$_ash_runtime_dir"
 	local socket_path="$runtime_dir/$session_id.sock"
 	local token
@@ -141,6 +142,8 @@ ash() {
 		return 127
 	fi
 	if [[ "${1:-}" == "mcp" && "${2:-}" == "add" ]]; then
+		_ash_ensure_broker >/dev/null 2>&1
+	else
 		_ash_ensure_broker >/dev/null 2>&1
 	fi
 	command ash "$@"
