@@ -558,6 +558,7 @@ Notes:
 - `ASH_AI_PROVIDER` (optional): Override auto-detected provider (`ollama`, `openai`, `google`, `gemini`, `anthropic`).
   Also accepts `cohere` and `bedrock` for the native SDK-based adapters (auto-detected from `api.cohere.com`/`bedrock-runtime.*.amazonaws.com` when not set explicitly).
 - `ASH_AI_CACHE` (optional): Enable or disable provider-native caching. Accepts `1`, `true`, `yes`, `on`, `enabled`, `0`, `false`, `no`, `off`, or `disabled` (case-insensitive). Default `true`.
+- `ASH_AI_EFFORT` (optional): Reasoning effort ceiling (`low`, `medium`, `high`, `xhigh`, or `max`). Default `high`. Adaptive thinking is enabled for supported Anthropic and Bedrock models; providers that do not expose the selected effort log a DEBUG message and continue.
 - `ASH_ALWAYS_OPENAI_API` (optional): When true-like, routes the `ollama` provider through the OpenAI-compatible SDK adapter instead of its hand-rolled implementation. Accepts the same boolean values as `ASH_AI_CACHE`; default on.
 - `ASH_STREAM` (optional): When true-like, streams the response from providers whose adapter supports it (currently OpenAI only). Accepts the same boolean values as `ASH_AI_CACHE`; default on. Has no visible effect on output today (see [docs/ash.1](docs/ash.1)).
 - `ASH_ATTACHMENT_MAX_BYTES` (optional): Max size in bytes for a file passed via `--attach`. Default 10485760 (10 MiB).

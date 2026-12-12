@@ -46,7 +46,11 @@ func (a anthropicAdapter) Send(ctx context.Context, aiCfg aiConfig, messages []m
 		MaxTokens: 2048,
 		System:    system,
 		Messages:  msgs,
+		Thinking: anthropic.ThinkingConfigParamUnion{
+			OfAdaptive: &anthropic.ThinkingConfigAdaptiveParam{},
+		},
 	}
+	params.OutputConfig.Effort = anthropic.OutputConfigEffort(effectiveAIEffort(aiCfg))
 	if len(tools) > 0 {
 		params.Tools = buildAnthropicTools(tools)
 	}
