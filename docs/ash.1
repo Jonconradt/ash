@@ -272,6 +272,19 @@ or
 .B false)
 to disable.
 .TP
+.B ASH_AI_EFFORT
+Optional reasoning effort ceiling:
+.B low,
+.B medium,
+.B high,
+.B xhigh,
+or
+.BR max .
+Defaults to
+.BR high .
+Providers that do not support the selected ceiling continue normally and log
+a DEBUG message.
+.TP
 .B ASH_ALWAYS_OPENAI_API
 Optional testing toggle. Defaults to on. When set to a false-like value (for
 example,

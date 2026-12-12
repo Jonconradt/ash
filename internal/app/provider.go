@@ -88,6 +88,15 @@ func shouldUseProviderNativeCaching(aiCfg aiConfig, adapter providerAdapter) boo
 	return aiCfg.UseNativeCaching && adapter.Capabilities().SupportsNativeCaching
 }
 
+func effectiveAIEffort(aiCfg aiConfig) string {
+	switch strings.ToLower(strings.TrimSpace(aiCfg.Effort)) {
+	case "low", "medium", "high", "xhigh", "max":
+		return strings.ToLower(strings.TrimSpace(aiCfg.Effort))
+	default:
+		return "high"
+	}
+}
+
 func parseJSONObject(raw string) map[string]any {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {

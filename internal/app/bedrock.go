@@ -50,6 +50,10 @@ func (a bedrockAdapter) Send(ctx context.Context, aiCfg aiConfig, messages []mes
 		Messages: msgs,
 		System:   system,
 	}
+	input.OutputConfig = &types.OutputConfig{Effort: aws.String(effectiveAIEffort(aiCfg))}
+	input.AdditionalModelRequestFields = document.NewLazyDocument(map[string]any{
+		"thinking": map[string]any{"type": "adaptive"},
+	})
 	if len(tools) > 0 {
 		input.ToolConfig = &types.ToolConfiguration{Tools: buildBedrockTools(tools)}
 	}

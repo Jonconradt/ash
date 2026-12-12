@@ -6,6 +6,7 @@ package app
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 
 	"google.golang.org/genai"
@@ -37,6 +38,9 @@ func (a googleAdapter) Send(ctx context.Context, aiCfg aiConfig, messages []mess
 	}
 
 	config := &genai.GenerateContentConfig{}
+	if level, ok := googleThinkingLevel(ctx, aiCfg); ok {
+		config.ThinkingConfig = &genai.ThinkingConfig{ThinkingLevel: level}
+	}
 	contents := make([]*genai.Content, 0, len(messages))
 	for _, msg := range messages {
 		switch msg.Role {
@@ -143,4 +147,24 @@ func googleContentRole(role string) genai.Role {
 		return genai.RoleModel
 	}
 	return genai.RoleUser
+}
+
+func googleThinkingLevel(ctx context.Context, aiCfg aiConfig) (genai.ThinkingLevel, bool) {
+	switch effectiveAIEffort(aiCfg) {
+	case "low":
+		return genai.ThinkingLevelLow, true
+	case "medium":
+		return genai.ThinkingLevelMedium, true
+	case "high":
+		return genai.ThinkingLevelHigh, true
+	case "xhigh":
+		return genai.ThinkingLevelXhigh, true
+	default:
+		slog.Debug("AI effort setting unsupported by Google SDK",
+			"request_id", requestIDFromContext(ctx),
+			"provider", providerGoogle,
+			"effort", effectiveAIEffort(aiCfg),
+			"EID", "Gf1eT8wP")
+		return "", false
+	}
 }

@@ -33,7 +33,8 @@ const (
 	// #nosec G101 -- these are environment variable names, not secrets.
 	aiEnvProvider = "ASH_AI_PROVIDER"
 	// #nosec G101 -- these are environment variable names, not secrets.
-	aiEnvCache = "ASH_AI_CACHE"
+	aiEnvCache  = "ASH_AI_CACHE"
+	aiEnvEffort = "ASH_AI_EFFORT"
 	// ashEnvAlwaysOpenAIAPI, when truthy, routes the Ollama provider through the
 	// OpenAI-compatible adapter instead of the hand-rolled Ollama one, for manual
 	// testing of whether the Ollama-specific implementation is still required.
@@ -49,6 +50,7 @@ type aiConfig struct {
 	Provider         aiProvider
 	UseNativeCaching bool
 	OllamaOpenAIAPI  bool
+	Effort           string
 }
 
 // parseAIConfigFromEnv parses and validates input values.
@@ -82,6 +84,10 @@ func parseAIConfigFromEnv() (aiConfig, error) {
 	if err != nil {
 		return aiConfig{}, err
 	}
+	effort, err := parseAIEffort(strings.TrimSpace(os.Getenv(aiEnvEffort)))
+	if err != nil {
+		return aiConfig{}, err
+	}
 	if isCloudAIHost(host) {
 		if scheme != "https" {
 			return aiConfig{}, errors.New("ASH_AI_ENDPOINT must use https for cloud endpoints")
@@ -98,6 +104,7 @@ func parseAIConfigFromEnv() (aiConfig, error) {
 		Provider:         provider,
 		UseNativeCaching: useCaching,
 		OllamaOpenAIAPI:  ollamaOpenAIAPI,
+		Effort:           effort,
 	}
 	if authToken != "" {
 		cfg.Authorization = "Bearer " + authToken
@@ -122,6 +129,19 @@ func parseAICacheEnabled(raw string) (bool, error) {
 	}
 }
 
+func parseAIEffort(raw string) (string, error) {
+	trimmed := strings.ToLower(strings.TrimSpace(raw))
+	if trimmed == "" {
+		return "high", nil
+	}
+	switch trimmed {
+	case "low", "medium", "high", "xhigh", "max":
+		return trimmed, nil
+	default:
+		return "", invalidConfigSettingError(aiEnvEffort)
+	}
+}
+
 func validateRuntimeSettings() error {
 	booleanSettings := []string{aiEnvCache, ashEnvAlwaysOpenAIAPI, "ASH_STREAM"}
 	for _, name := range booleanSettings {
@@ -139,6 +159,11 @@ func validateRuntimeSettings() error {
 		case "1", "true", "yes", "on", "enabled", "0", "false", "no", "off", "disabled":
 		default:
 			return invalidConfigSettingError(name)
+		}
+	}
+	if raw := strings.TrimSpace(os.Getenv(aiEnvEffort)); raw != "" {
+		if _, err := parseAIEffort(raw); err != nil {
+			return err
 		}
 	}
 

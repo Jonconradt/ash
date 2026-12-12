@@ -75,6 +75,12 @@ func sendOpenAIResponses(ctx context.Context, client openai.Client, aiCfg aiConf
 		Model: aiCfg.Model,
 		Input: responses.ResponseNewParamsInputUnion{OfInputItemList: buildOpenAIInput(messages)},
 	}
+	if effort, ok := openAIReasoningEffort(ctx, aiCfg); ok {
+		params.Reasoning.Effort = effort
+	}
+	if effort, ok := openAIReasoningEffort(ctx, aiCfg); ok {
+		params.Reasoning.Effort = effort
+	}
 	if len(tools) > 0 {
 		params.Tools = buildOpenAITools(tools)
 	}
@@ -140,6 +146,24 @@ func mapOpenAIError(err error) error {
 		return chatStatusError{StatusCode: apiErr.StatusCode, Body: apiErr.Message}
 	}
 	return err
+}
+
+func openAIReasoningEffort(ctx context.Context, aiCfg aiConfig) (shared.ReasoningEffort, bool) {
+	switch effectiveAIEffort(aiCfg) {
+	case "low":
+		return shared.ReasoningEffortLow, true
+	case "medium":
+		return shared.ReasoningEffortMedium, true
+	case "high":
+		return shared.ReasoningEffortHigh, true
+	default:
+		slog.Debug("AI effort setting unsupported by OpenAI SDK",
+			"request_id", requestIDFromContext(ctx),
+			"provider", providerOpenAI,
+			"effort", effectiveAIEffort(aiCfg),
+			"EID", "Ef0pX6nK")
+		return "", false
+	}
 }
 
 func buildOpenAIInput(messages []message) responses.ResponseInputParam {
@@ -275,6 +299,9 @@ func sendOpenAIChatCompletions(ctx context.Context, client openai.Client, aiCfg 
 	params := openai.ChatCompletionNewParams{
 		Model:    aiCfg.Model,
 		Messages: buildOpenAIChatMessages(messages),
+	}
+	if effort, ok := openAIReasoningEffort(ctx, aiCfg); ok {
+		params.ReasoningEffort = effort
 	}
 	if len(tools) > 0 {
 		params.Tools = buildOpenAIChatTools(tools)

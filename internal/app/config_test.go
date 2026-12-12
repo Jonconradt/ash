@@ -39,6 +39,50 @@ func TestAlwaysUseOpenAIAPIForOllama(t *testing.T) {
 	}
 }
 
+func TestParseAIEffort(t *testing.T) {
+	tests := []struct {
+		raw  string
+		want string
+	}{
+		{raw: "", want: "high"},
+		{raw: "LOW", want: "low"},
+		{raw: "medium", want: "medium"},
+		{raw: "high", want: "high"},
+		{raw: "xhigh", want: "xhigh"},
+		{raw: "max", want: "max"},
+	}
+	for _, tt := range tests {
+		got, err := parseAIEffort(tt.raw)
+		if err != nil {
+			t.Fatalf("parseAIEffort(%q) error: %v", tt.raw, err)
+		}
+		if got != tt.want {
+			t.Fatalf("parseAIEffort(%q) = %q, want %q", tt.raw, got, tt.want)
+		}
+	}
+	if _, err := parseAIEffort("minimal"); err == nil {
+		t.Fatal("parseAIEffort accepted unsupported effort minimal")
+	}
+}
+
+func TestProviderEffortMappings(t *testing.T) {
+	openAI, ok := openAIReasoningEffort(context.Background(), aiConfig{Effort: "medium"})
+	if !ok || string(openAI) != "medium" {
+		t.Fatalf("OpenAI effort mapping = %q, %v; want medium, true", openAI, ok)
+	}
+	if _, ok := openAIReasoningEffort(context.Background(), aiConfig{Effort: "xhigh"}); ok {
+		t.Fatal("OpenAI unexpectedly supports xhigh")
+	}
+
+	google, ok := googleThinkingLevel(context.Background(), aiConfig{Effort: "xhigh"})
+	if !ok || string(google) != "XHIGH" {
+		t.Fatalf("Google effort mapping = %q, %v; want XHIGH, true", google, ok)
+	}
+	if _, ok := googleThinkingLevel(context.Background(), aiConfig{Effort: "max"}); ok {
+		t.Fatal("Google unexpectedly supports max")
+	}
+}
+
 func TestStreamingEnabled(t *testing.T) {
 	tests := []struct {
 		name string
@@ -71,6 +115,7 @@ func TestValidateRuntimeSettingsRejectsMalformedValues(t *testing.T) {
 		value string
 	}{
 		{name: aiEnvCache, value: "maybe"},
+		{name: aiEnvEffort, value: "minimal"},
 		{name: ashEnvAlwaysOpenAIAPI, value: "maybe"},
 		{name: "ASH_STREAM", value: "maybe"},
 		{name: "ASH_HISTORY_MAX", value: "0"},
@@ -89,6 +134,7 @@ func TestValidateRuntimeSettingsRejectsMalformedValues(t *testing.T) {
 	}
 	settingNames := []string{
 		aiEnvCache, ashEnvAlwaysOpenAIAPI, "ASH_STREAM",
+		aiEnvEffort,
 		"ASH_HISTORY_MAX", "ASH_RETRY_MAX_ATTEMPTS",
 		"ASH_RETRY_BASE_DELAY", "ASH_RETRY_MAX_DELAY", "ASH_AI_TIMEOUT",
 		"ASH_TOOL_TIMEOUT", "ASH_TOOL_OUTPUT_MAX", "ASH_MAX_TOOL_ITERS",
@@ -112,6 +158,7 @@ func TestValidateRuntimeSettingsRejectsMalformedValues(t *testing.T) {
 func TestValidateRuntimeSettingsAcceptsDocumentedValues(t *testing.T) {
 	settings := map[string]string{
 		aiEnvCache:               "disabled",
+		aiEnvEffort:              "xhigh",
 		ashEnvAlwaysOpenAIAPI:    "on",
 		"ASH_STREAM":             "0",
 		"ASH_HISTORY_MAX":        "1",

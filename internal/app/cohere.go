@@ -6,6 +6,7 @@ package app
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 
 	cohere "github.com/cohere-ai/cohere-go/v2"
@@ -25,6 +26,11 @@ func (a cohereAdapter) Capabilities() providerCapabilities {
 
 // Send implements sdkProviderAdapter using the official cohere-go/v2 V2 Chat client.
 func (a cohereAdapter) Send(ctx context.Context, aiCfg aiConfig, messages []message, tools []toolDefinition) (chatResponse, error) {
+	slog.Debug("AI effort setting unsupported by Cohere SDK",
+		"request_id", requestIDFromContext(ctx),
+		"provider", providerCohere,
+		"effort", effectiveAIEffort(aiCfg),
+		"EID", "Cf2rL9xM")
 	client := cohereclient.NewClient(
 		cohereclient.WithToken(aiCfg.AuthToken),
 		cohereclient.WithBaseURL(strings.TrimRight(aiCfg.BaseURL, "/")),
