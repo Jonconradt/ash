@@ -64,7 +64,7 @@ func ashPythonInterpreter() string {
 
 // pythonExecutionAvailable reports whether ash may expose and execute Python.
 func pythonExecutionAvailable() bool {
-	if strictSecurityModeEnabled() {
+	if strictSecurityModeEnabled() && !agentFrameworkModeEnabled() {
 		return false
 	}
 	_, err := execLookPath(ashPythonInterpreter())

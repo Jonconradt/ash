@@ -151,6 +151,7 @@ func validateRuntimeSettings() error {
 		"ASH_RELEVANCE_WINDOW",
 		"ASH_TASK_STALL_ROUNDS",
 		"ASH_TOOL_REPEAT_LIMIT",
+		"ASH_MAX_DURATION_SECONDS",
 	}
 	for _, name := range positiveIntegers {
 		if err := validateIntegerSetting(name, 1); err != nil {
@@ -171,6 +172,16 @@ func validateRuntimeSettings() error {
 			return err
 		}
 	}
+	for _, name := range []string{"ASH_EXTERNAL_ACTIONS_ALLOWED"} {
+		if err := validateBooleanSetting(name); err != nil {
+			return err
+		}
+	}
+	for _, name := range []string{agentFrameworkEnvName} {
+		if err := validateBooleanSetting(name); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -184,6 +195,19 @@ func validateIntegerSetting(name string, minimum int) error {
 		return invalidConfigSettingError(name)
 	}
 	return nil
+}
+
+func validateBooleanSetting(name string) error {
+	raw := strings.TrimSpace(os.Getenv(name))
+	if raw == "" {
+		return nil
+	}
+	switch strings.ToLower(raw) {
+	case "0", "1", "false", "true", "no", "yes", "off", "on":
+		return nil
+	default:
+		return invalidConfigSettingError(name)
+	}
 }
 
 func validateDurationSetting(name string, allowZero bool) error {
@@ -409,6 +433,11 @@ func loadAllowlistedCommands() (map[string]struct{}, error) {
 	if err != nil {
 		return nil, err
 	}
+	if agentFrameworkModeEnabled() {
+		allowed["git"] = struct{}{}
+		allowed["go"] = struct{}{}
+		allowed["python3"] = struct{}{}
+	}
 	denied, err := loadDenylistedCommands()
 	if err != nil {
 		return nil, err
@@ -418,7 +447,7 @@ func loadAllowlistedCommands() (map[string]struct{}, error) {
 	}
 	// python3 has its own scratch-scoped tool (run_python3); dropping it here
 	// stops the model from bypassing that tool via run_unix_command/run_unix_pipeline.
-	if pythonExecutionAvailable() {
+	if pythonExecutionAvailable() && !agentFrameworkModeEnabled() {
 		delete(allowed, "python3")
 	}
 	return allowed, nil
@@ -902,12 +931,33 @@ func maxToolIterations() int {
 	return defaultMaxToolIters
 }
 
+// maxDurationSeconds returns the configured process duration limit.
+func maxDurationSeconds() int {
+	if raw := strings.TrimSpace(os.Getenv("ASH_MAX_DURATION_SECONDS")); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
+			return parsed
+		}
+	}
+	if agentFrameworkModeEnabled() {
+		return defaultFrameworkDurationSeconds
+	}
+	return 1800
+}
+
 // maxAgents returns the configured maximum number of child agents for this parent process.
 func maxAgents() int {
 	if raw := strings.TrimSpace(os.Getenv(maxAgentsEnvName)); raw != "" {
 		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
+			if agentFrameworkModeEnabled() {
+				if parsed > defaultFrameworkMaxAgents {
+					return defaultFrameworkMaxAgents
+				}
+			}
 			return parsed
 		}
+	}
+	if agentFrameworkModeEnabled() {
+		return defaultFrameworkMaxAgents
 	}
 	return defaultMaxAgents
 }

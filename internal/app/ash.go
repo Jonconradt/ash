@@ -38,6 +38,8 @@ const (
 	maxSessionIDLength                = 128
 	defaultMaxToolIters               = 16
 	defaultMaxAgents                  = 6
+	defaultFrameworkMaxAgents         = 16
+	defaultFrameworkDurationSeconds  = 86400
 	defaultTaskMax                    = 6
 	defaultRelevanceWin               = 4
 	defaultToolRepeatLimit            = 2
@@ -71,6 +73,7 @@ const (
 	childAgentEnvName                 = "ASH_CHILD_AGENT"
 	childAgentEnvValue                = "1"
 	maxAgentsEnvName                  = "ASH_MAX_AGENTS"
+	agentFrameworkEnvName             = "ASH_AGENT_FRAMEWORK"
 )
 
 var sessionIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)?$`)

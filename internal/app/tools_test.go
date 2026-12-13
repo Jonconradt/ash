@@ -154,6 +154,23 @@ func TestLoadAllowlistedCommands(t *testing.T) {
 		}
 	})
 
+	t.Run("agent framework capabilities", func(t *testing.T) {
+		t.Setenv(agentFrameworkEnvName, "1")
+		t.Setenv("ASH_STRICT", "1")
+		t.Setenv("ASH_ALLOW", "")
+		t.Setenv("ASH_DENY", "")
+		execLookPath = func(string) (string, error) { return "/usr/bin/python3", nil }
+		allowed, err := loadAllowlistedCommands()
+		if err != nil {
+			t.Fatalf("loadAllowlistedCommands error: %v", err)
+		}
+		for _, name := range []string{"git", "go", "python3"} {
+			if _, ok := allowed[name]; !ok {
+				t.Fatalf("expected framework allowlist to include %s: %#v", name, allowed)
+			}
+		}
+	})
+
 	t.Run("denylist subtraction", func(t *testing.T) {
 		t.Setenv("ASH_ALLOW", "ls, ps, what_time_is_it")
 		t.Setenv("ASH_DENY", "ps, what_time_is_it")

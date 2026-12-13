@@ -23,6 +23,16 @@ func verboseLoggingEnabled() bool {
 }
 
 // strictSecurityModeEnabled reports whether strict prompt-injection hardening is enabled.
+func agentFrameworkModeEnabled() bool {
+	raw := strings.ToLower(strings.TrimSpace(os.Getenv(agentFrameworkEnvName)))
+	switch raw {
+	case "1", "true", "yes", "y", "on", "enabled":
+		return true
+	default:
+		return false
+	}
+}
+
 func strictSecurityModeEnabled() bool {
 	raw := strings.ToLower(strings.TrimSpace(os.Getenv("ASH_STRICT")))
 	switch raw {

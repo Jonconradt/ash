@@ -86,6 +86,9 @@ func TestValidateRuntimeSettingsRejectsMalformedValues(t *testing.T) {
 		{name: "ASH_RELEVANCE_WINDOW", value: "0"},
 		{name: "ASH_TASK_STALL_ROUNDS", value: "0"},
 		{name: "ASH_TOOL_REPEAT_LIMIT", value: "0"},
+		{name: "ASH_MAX_DURATION_SECONDS", value: "0"},
+		{name: "ASH_EXTERNAL_ACTIONS_ALLOWED", value: "sometimes"},
+		{name: agentFrameworkEnvName, value: "sometimes"},
 	}
 	settingNames := []string{
 		aiEnvCache, ashEnvAlwaysOpenAIAPI, "ASH_STREAM",
@@ -94,6 +97,8 @@ func TestValidateRuntimeSettingsRejectsMalformedValues(t *testing.T) {
 		"ASH_TOOL_TIMEOUT", "ASH_TOOL_OUTPUT_MAX", "ASH_MAX_TOOL_ITERS",
 		maxAgentsEnvName, "ASH_TASK_MAX", "ASH_RELEVANCE_WINDOW",
 		"ASH_TASK_STALL_ROUNDS", "ASH_TOOL_REPEAT_LIMIT",
+		"ASH_MAX_DURATION_SECONDS", "ASH_EXTERNAL_ACTIONS_ALLOWED",
+		agentFrameworkEnvName,
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -111,22 +116,25 @@ func TestValidateRuntimeSettingsRejectsMalformedValues(t *testing.T) {
 
 func TestValidateRuntimeSettingsAcceptsDocumentedValues(t *testing.T) {
 	settings := map[string]string{
-		aiEnvCache:               "disabled",
-		ashEnvAlwaysOpenAIAPI:    "on",
-		"ASH_STREAM":             "0",
-		"ASH_HISTORY_MAX":        "1",
-		"ASH_RETRY_MAX_ATTEMPTS": "1",
-		"ASH_RETRY_BASE_DELAY":   "0s",
-		"ASH_RETRY_MAX_DELAY":    "5m",
-		"ASH_AI_TIMEOUT":         "1ms",
-		"ASH_TOOL_TIMEOUT":       "1s",
-		"ASH_TOOL_OUTPUT_MAX":    "1",
-		"ASH_MAX_TOOL_ITERS":     "0",
-		maxAgentsEnvName:         "1",
-		"ASH_TASK_MAX":           "1",
-		"ASH_RELEVANCE_WINDOW":   "1",
-		"ASH_TASK_STALL_ROUNDS":  "1",
-		"ASH_TOOL_REPEAT_LIMIT":  "1",
+		aiEnvCache:                     "disabled",
+		ashEnvAlwaysOpenAIAPI:          "on",
+		"ASH_STREAM":                   "0",
+		"ASH_HISTORY_MAX":              "1",
+		"ASH_RETRY_MAX_ATTEMPTS":       "1",
+		"ASH_RETRY_BASE_DELAY":         "0s",
+		"ASH_RETRY_MAX_DELAY":          "5m",
+		"ASH_AI_TIMEOUT":               "1ms",
+		"ASH_TOOL_TIMEOUT":             "1s",
+		"ASH_TOOL_OUTPUT_MAX":          "1",
+		"ASH_MAX_TOOL_ITERS":           "0",
+		maxAgentsEnvName:               "1",
+		"ASH_TASK_MAX":                 "1",
+		"ASH_RELEVANCE_WINDOW":         "1",
+		"ASH_TASK_STALL_ROUNDS":        "1",
+		"ASH_TOOL_REPEAT_LIMIT":        "1",
+		"ASH_MAX_DURATION_SECONDS":     "1800",
+		"ASH_EXTERNAL_ACTIONS_ALLOWED": "false",
+		agentFrameworkEnvName:          "true",
 	}
 	for name, value := range settings {
 		t.Setenv(name, value)

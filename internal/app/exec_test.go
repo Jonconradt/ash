@@ -20,6 +20,7 @@ import (
 
 func TestMaxAgents(t *testing.T) {
 	t.Setenv(maxAgentsEnvName, "")
+	t.Setenv(agentFrameworkEnvName, "")
 	if got := maxAgents(); got != defaultMaxAgents {
 		t.Fatalf("maxAgents default = %d, want %d", got, defaultMaxAgents)
 	}
@@ -32,6 +33,36 @@ func TestMaxAgents(t *testing.T) {
 		if got := maxAgents(); got != defaultMaxAgents {
 			t.Fatalf("maxAgents(%q) = %d, want %d", value, got, defaultMaxAgents)
 		}
+	}
+
+	t.Setenv(maxAgentsEnvName, "")
+	t.Setenv(agentFrameworkEnvName, "1")
+	if got := maxAgents(); got != defaultFrameworkMaxAgents {
+		t.Fatalf("framework maxAgents default = %d, want %d", got, defaultFrameworkMaxAgents)
+	}
+	t.Setenv(maxAgentsEnvName, "20")
+	if got := maxAgents(); got != defaultFrameworkMaxAgents {
+		t.Fatalf("framework maxAgents cap = %d, want %d", got, defaultFrameworkMaxAgents)
+	}
+	t.Setenv(maxAgentsEnvName, "12")
+	if got := maxAgents(); got != 12 {
+		t.Fatalf("framework maxAgents custom = %d, want 12", got)
+	}
+}
+
+func TestMaxDurationSeconds(t *testing.T) {
+	t.Setenv("ASH_MAX_DURATION_SECONDS", "")
+	t.Setenv(agentFrameworkEnvName, "")
+	if got := maxDurationSeconds(); got != 1800 {
+		t.Fatalf("normal max duration = %d, want 1800", got)
+	}
+	t.Setenv(agentFrameworkEnvName, "1")
+	if got := maxDurationSeconds(); got != defaultFrameworkDurationSeconds {
+		t.Fatalf("framework max duration = %d, want %d", got, defaultFrameworkDurationSeconds)
+	}
+	t.Setenv("ASH_MAX_DURATION_SECONDS", "3600")
+	if got := maxDurationSeconds(); got != 3600 {
+		t.Fatalf("explicit max duration = %d, want 3600", got)
 	}
 }
 
