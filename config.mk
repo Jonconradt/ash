@@ -4,6 +4,11 @@ SITE_LOCALES ?=
 UPDATE_DEPENDENCIES_ASSUME_YES ?= 0
 MAKE_JOBS ?= $(shell getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 1)
 
+# Make quality gates independent of the shell that launches them (for example,
+# Git hooks and systemd services).
+export GOTOOLCHAIN := go1.27.5
+export PATH := $(HOME)/.cargo/bin:$(HOME)/.local/bin:$(HOME)/go/bin:/usr/local/go/bin:$(PATH)
+
 # Parallelize the lint/test dependency graph automatically. Preserve an explicit
 # -j value from the user or CI. Sub-makes (MAKELEVEL > 0) inherit the parent's
 # jobserver instead of forcing a new -j, which would reset jobserver mode and
