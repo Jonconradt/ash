@@ -20,6 +20,21 @@ import (
 	"github.com/Jonconradt/ash/internal/localize"
 )
 
+func TestTransientProviderStatusCodesRetry(t *testing.T) {
+	for _, status := range []int{http.StatusTooManyRequests, http.StatusRequestTimeout, http.StatusConflict,
+		http.StatusServiceUnavailable, http.StatusGatewayTimeout, http.StatusBadGateway, http.StatusInternalServerError} {
+		if !shouldRetryStatusCode(status, 1, 3) {
+			t.Errorf("expected HTTP %d to be retried", status)
+		}
+		if shouldRetryStatusCode(status, 3, 3) {
+			t.Errorf("HTTP %d exceeded retry budget", status)
+		}
+	}
+	if shouldRetryStatusCode(http.StatusUnauthorized, 1, 3) {
+		t.Fatal("authorization failure must not be retried")
+	}
+}
+
 func TestCloudErrorMessagesUseSelectedLanguage(t *testing.T) {
 	if err := localize.Init("zh_CN", filepath.Join("..", "localize", "languages")); err != nil {
 		t.Fatal(err)

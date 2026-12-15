@@ -153,6 +153,28 @@ func TestRunSubAgentCommand(t *testing.T) {
 	}
 }
 
+func TestRunSubAgentCommandInheritsPermissionsAndMarksChild(t *testing.T) {
+	scriptPath := filepath.Join(t.TempDir(), "fake-ash.sh")
+	script := "#!/bin/sh\nprintf '%s|%s|%s|%s' \"$ASH_SESSION_ID\" \"$ASH_CHILD_AGENT\" \"$ASH_ALLOW\" \"$ASH_EXTERNAL_ACTIONS_ALLOWED\"\n"
+	if err := os.WriteFile(scriptPath, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	origExecutable := osExecutable
+	osExecutable = func() (string, error) { return scriptPath, nil }
+	t.Cleanup(func() { osExecutable = origExecutable })
+	t.Setenv("ASH_SESSION_ID", "parent")
+	t.Setenv("ASH_ALLOW", "git,swarm_forgejo")
+	t.Setenv("ASH_EXTERNAL_ACTIONS_ALLOWED", "false")
+
+	result := runSubAgentCommand(context.Background(), "child prompt", "parent.abc123")
+	if !result.OK {
+		t.Fatalf("unexpected sub-agent result: %+v", result)
+	}
+	if got, want := result.Stdout, "parent.abc123|1|git,swarm_forgejo|false"; got != want {
+		t.Fatalf("child environment = %q; want %q", got, want)
+	}
+}
+
 func TestRunSubAgentCommandTimeoutKillsProcessGroup(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("process-group test is Unix-specific")
