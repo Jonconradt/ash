@@ -19,7 +19,7 @@ type unixSession struct {
 
 func startSession(command tabCommand, cols, rows int, onOutput func([]byte)) (session, error) {
 	cmd := exec.Command(command.name, command.args...)
-	cmd.Env = append(os.Environ(), "TERM=xterm-256color", "COLORTERM=truecolor")
+	cmd.Env = terminalSessionEnv()
 	if home, err := os.UserHomeDir(); err == nil {
 		cmd.Dir = home
 	}

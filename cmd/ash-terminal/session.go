@@ -27,6 +27,40 @@ type tabCommand struct {
 	label string
 }
 
+var inheritedAshSessionVariables = []string{
+	"ASH_BROKER_SOCKET",
+	"ASH_BROKER_TOKEN",
+	"ASH_BROKER_PID",
+	"ASH_BROKER_CHECKED_VERSION",
+	"ASH_BROKER_LEASE",
+	"ASH_BROKER_ENDPOINT",
+	"ASH_SESSION_ID",
+}
+
+// terminalSessionEnv isolates GUI-created shells from broker state inherited
+// through launch services or an existing terminal. Each tab then starts a
+// broker for its own .ash_env and endpoint.
+func terminalSessionEnv() []string {
+	excluded := make(map[string]struct{}, len(inheritedAshSessionVariables))
+	for _, name := range inheritedAshSessionVariables {
+		excluded[name] = struct{}{}
+	}
+	env := make([]string, 0, len(os.Environ())+2)
+	for _, entry := range os.Environ() {
+		name, _, ok := strings.Cut(entry, "=")
+		if ok {
+			if _, stale := excluded[name]; stale {
+				continue
+			}
+		}
+		env = append(env, entry)
+	}
+	return append(env,
+		"TERM=xterm-256color",
+		"COLORTERM=truecolor",
+	)
+}
+
 func commandFor(cfg Config) tabCommand {
 	if parts := strings.Fields(cfg.Command); len(parts) != 0 {
 		return tabCommand{parts[0], parts[1:], parts[0]}

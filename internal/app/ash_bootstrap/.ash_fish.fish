@@ -65,7 +65,8 @@ function _ash_ensure_broker
 	if not command -q ash-broker
 		return 1
 	end
-	if set -q ASH_BROKER_SOCKET ASH_BROKER_TOKEN ASH_BROKER_PID
+	if set -q ASH_BROKER_SOCKET ASH_BROKER_TOKEN ASH_BROKER_PID ASH_BROKER_ENDPOINT
+		and test "$ASH_BROKER_ENDPOINT" = "$ASH_AI_ENDPOINT"
 		if test -S "$ASH_BROKER_SOCKET"; and command kill -0 "$ASH_BROKER_PID" 2>/dev/null
 			set -l broker_candidate (command -s ash-broker)
 			set -l broker_candidate_version ""
@@ -90,7 +91,7 @@ function _ash_ensure_broker
 		end
 	end
 
-	set -e ASH_BROKER_SOCKET ASH_BROKER_TOKEN ASH_BROKER_PID ASH_BROKER_CHECKED_VERSION
+	set -e ASH_BROKER_SOCKET ASH_BROKER_TOKEN ASH_BROKER_PID ASH_BROKER_CHECKED_VERSION ASH_BROKER_ENDPOINT
 	set -l runtime_dir "$__ash_runtime_dir"
 	set -l session_id (command head -c 100 /dev/urandom | command tr -dc 'a-zA-Z0-9' | command fold -w 16 | command head -n 1)
 	test -n "$session_id"; or return 1
@@ -113,6 +114,7 @@ function _ash_ensure_broker
 			set -gx ASH_BROKER_SOCKET "$socket_path"
 			set -gx ASH_BROKER_TOKEN "$token"
 			set -gx ASH_BROKER_PID "$broker_pid"
+			set -gx ASH_BROKER_ENDPOINT "$ASH_AI_ENDPOINT"
 			return 0
 		end
 		command kill -0 "$broker_pid" 2>/dev/null; or return 1

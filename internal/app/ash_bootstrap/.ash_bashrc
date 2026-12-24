@@ -30,7 +30,7 @@ _ash_ensure_broker() {
 	# Without this probe a missing ash-broker reaches command_not_found_handle, which
 	# would forward the broker's own command line to the AI as a prompt.
 	command -v ash-broker >/dev/null 2>&1 || return 1
-	if [[ -n "${ASH_BROKER_SOCKET:-}" && -n "${ASH_BROKER_TOKEN:-}" && -S "$ASH_BROKER_SOCKET" && -n "${ASH_BROKER_PID:-}" ]] && kill -0 "$ASH_BROKER_PID" 2>/dev/null; then
+	if [[ -n "${ASH_BROKER_SOCKET:-}" && -n "${ASH_BROKER_TOKEN:-}" && -S "$ASH_BROKER_SOCKET" && -n "${ASH_BROKER_PID:-}" && "${ASH_BROKER_ENDPOINT:-}" == "${ASH_AI_ENDPOINT:-}" ]] && kill -0 "$ASH_BROKER_PID" 2>/dev/null; then
 		local broker_candidate broker_candidate_version running_broker_version
 		broker_candidate="$(type -P ash-broker 2>/dev/null)"
 		broker_candidate_version="$(command "$broker_candidate" --version 2>/dev/null)" || broker_candidate_version=""
@@ -50,7 +50,7 @@ _ash_ensure_broker() {
 			return 0
 		fi
 	fi
-	unset ASH_BROKER_SOCKET ASH_BROKER_TOKEN ASH_BROKER_PID ASH_BROKER_CHECKED_VERSION
+	unset ASH_BROKER_SOCKET ASH_BROKER_TOKEN ASH_BROKER_PID ASH_BROKER_CHECKED_VERSION ASH_BROKER_ENDPOINT
 	local session_id
 	session_id="$(head -c 100 /dev/urandom | LC_ALL=C tr -dc 'a-zA-Z0-9' | fold -w 16 | head -n 1)"
 	[[ -n "$session_id" ]] || return 1
@@ -81,7 +81,7 @@ _ash_ensure_broker() {
 	local attempt
 	for attempt in {1..40}; do
 		if [[ -S "$socket_path" ]]; then
-			export ASH_BROKER_SOCKET="$socket_path" ASH_BROKER_TOKEN="$token" ASH_BROKER_PID="$broker_pid"
+			export ASH_BROKER_SOCKET="$socket_path" ASH_BROKER_TOKEN="$token" ASH_BROKER_PID="$broker_pid" ASH_BROKER_ENDPOINT="$ASH_AI_ENDPOINT"
 			return 0
 		fi
 		if ! kill -0 "$broker_pid" 2>/dev/null; then

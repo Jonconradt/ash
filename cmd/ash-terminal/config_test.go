@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Jonconradt/ash/internal/ashenv"
@@ -81,5 +82,31 @@ func TestSaveAshSettingsUsesManagedEnvironment(t *testing.T) {
 	}
 	if _, err := os.Stat(prefs); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("ash settings must not be written to terminal preferences: stat returned %v", err)
+	}
+}
+
+func TestTerminalSessionEnvRemovesInheritedBrokerState(t *testing.T) {
+	t.Setenv("ASH_BROKER_SOCKET", "/tmp/stale.sock")
+	t.Setenv("ASH_BROKER_TOKEN", "stale-token")
+	t.Setenv("ASH_BROKER_PID", "123")
+	t.Setenv("ASH_BROKER_CHECKED_VERSION", "stale")
+	t.Setenv("ASH_BROKER_LEASE", "stale")
+	t.Setenv("ASH_BROKER_ENDPOINT", "http://old.example")
+	t.Setenv("ASH_SESSION_ID", "stale-session")
+	t.Setenv("ASH_AI_ENDPOINT", "http://old.example")
+	t.Setenv("ASH_AI_MODEL", "old-model")
+
+	env := terminalSessionEnv()
+	for _, forbidden := range inheritedAshSessionVariables {
+		for _, entry := range env {
+			name, _, _ := strings.Cut(entry, "=")
+			if name == forbidden {
+				t.Fatalf("terminal environment leaked stale %s", forbidden)
+			}
+		}
+	}
+	if !slices.Contains(env, "ASH_AI_ENDPOINT=http://old.example") ||
+		!slices.Contains(env, "ASH_AI_MODEL=old-model") {
+		t.Fatal("terminal environment should preserve manually configured ash settings")
 	}
 }
