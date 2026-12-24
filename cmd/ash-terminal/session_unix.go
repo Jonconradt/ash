@@ -18,12 +18,17 @@ type unixSession struct {
 }
 
 func startSession(command tabCommand, cols, rows int, onOutput func([]byte)) (session, error) {
+	// #nosec G204 -- command is the shell or explicit tab command chosen by the user.
 	cmd := exec.Command(command.name, command.args...)
 	cmd.Env = terminalSessionEnv()
 	if home, err := os.UserHomeDir(); err == nil {
 		cmd.Dir = home
 	}
-	ptmx, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: uint16(cols), Rows: uint16(rows)})
+	size, err := ptyWinsize(cols, rows)
+	if err != nil {
+		return nil, err
+	}
+	ptmx, err := pty.StartWithSize(cmd, size)
 	if err != nil {
 		return nil, err
 	}
@@ -50,7 +55,11 @@ func startSession(command tabCommand, cols, rows int, onOutput func([]byte)) (se
 func (s *unixSession) Write(p []byte) (int, error) { return s.ptmx.Write(p) }
 
 func (s *unixSession) Resize(cols, rows int) error {
-	return pty.Setsize(s.ptmx, &pty.Winsize{Cols: uint16(cols), Rows: uint16(rows)})
+	size, err := ptyWinsize(cols, rows)
+	if err != nil {
+		return err
+	}
+	return pty.Setsize(s.ptmx, size)
 }
 
 func (s *unixSession) Close() error {

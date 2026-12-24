@@ -24,8 +24,10 @@ ordinary tabs. You can still set an explicit tab command in Settings.
    If you change provider or endpoint, check that the existing key is
    appropriate for the new service before opening another tab.
 
-**Save terminal settings** saves the command override to `ash-terminal.json`
-beside the binary/checkout (override with `$ASH_TERMINAL_CONFIG`).
+**Save terminal settings** saves the command override to
+`$XDG_CONFIG_HOME/ash/ash-terminal.json` (default
+`~/.config/ash/ash-terminal.json`). An absolute custom path can be selected
+with `$ASH_TERMINAL_CONFIG`.
 Old prototype provider/model/endpoint values are not migrated to ash's
 real configuration.
 

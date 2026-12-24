@@ -35,6 +35,35 @@ func TestConfigRoundTrip(t *testing.T) {
 	}
 }
 
+func TestConfigUsesAshWorkspace(t *testing.T) {
+	t.Setenv("ASH_TERMINAL_CONFIG", "")
+	xdg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	t.Setenv("XDG_DATA_HOME", "")
+	t.Setenv("XDG_STATE_HOME", "")
+	t.Setenv("XDG_CACHE_HOME", "")
+	t.Setenv("XDG_RUNTIME_DIR", "")
+
+	path, err := configPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(xdg, "ash", "ash-terminal.json")
+	if path != want {
+		t.Fatalf("terminal config path = %q, want %q", path, want)
+	}
+	if err := saveConfig(defaultConfig()); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Fatalf("terminal config mode = %v, want 0600", info.Mode().Perm())
+	}
+}
+
 func TestCommandForConfigured(t *testing.T) {
 	cfg := defaultConfig()
 	cfg.Command = "bash --noprofile"
@@ -108,5 +137,25 @@ func TestTerminalSessionEnvRemovesInheritedBrokerState(t *testing.T) {
 	if !slices.Contains(env, "ASH_AI_ENDPOINT=http://old.example") ||
 		!slices.Contains(env, "ASH_AI_MODEL=old-model") {
 		t.Fatal("terminal environment should preserve manually configured ash settings")
+	}
+}
+
+func TestPTYWinsizeRejectsOutOfRangeDimensions(t *testing.T) {
+	for _, tt := range []struct{ cols, rows int }{
+		{0, 24},
+		{80, 0},
+		{65536, 24},
+		{80, 65536},
+	} {
+		if _, err := ptyWinsize(tt.cols, tt.rows); err == nil {
+			t.Fatalf("ptyWinsize(%d, %d) succeeded", tt.cols, tt.rows)
+		}
+	}
+	size, err := ptyWinsize(80, 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if size.Cols != 80 || size.Rows != 24 {
+		t.Fatalf("ptyWinsize = %+v", size)
 	}
 }

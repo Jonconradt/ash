@@ -6,6 +6,7 @@ package ashenv
 import (
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -101,18 +102,34 @@ func SaveAI(root string, cfg AISettings) error {
 
 func readEnvironment(root string) (string, error) {
 	path := filepath.Join(root, FileName)
-	info, err := os.Lstat(path)
+	rootDir, err := os.OpenRoot(root)
 	if errors.Is(err, os.ErrNotExist) {
 		return "", nil
 	}
 	if err != nil {
 		return "", err
 	}
+	defer func() { _ = rootDir.Close() }()
+	file, err := rootDir.Open(FileName)
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = file.Close() }()
+	info, err := file.Stat()
+	if err != nil {
+		return "", err
+	}
 	if !info.Mode().IsRegular() {
 		return "", fmt.Errorf("%s is not a regular file; edit it outside ash-terminal", path)
 	}
-	data, err := os.ReadFile(path)
-	return string(data), err
+	data, err := io.ReadAll(file)
+	if err != nil {
+		return "", err
+	}
+	return string(data), nil
 }
 
 var exportName = regexp.MustCompile(`^[A-Za-z_][A-Za-z_0-9]*$`)
