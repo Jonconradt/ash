@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"runtime"
 	"strings"
 	"sync"
 
@@ -40,6 +41,7 @@ type app struct {
 	cols, rows   int
 	showSettings *fluidui.Property[bool]
 	status       *fluidui.Property[string]
+	clipboard    *application.ClipboardManager
 
 	mu    sync.Mutex
 	queue []queuedChunk
@@ -62,6 +64,8 @@ func main() {
 		Name: "ash-terminal",
 		Mac:  application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 	})
+	a.clipboard = wailsApp.Clipboard
+	addClipboardMenu(wailsApp, a)
 	wailsApp.Window.NewFluidUIWindow(application.FluidUIWindowOptions{
 		Title:   "ash",
 		Width:   960,
@@ -70,6 +74,68 @@ func main() {
 	})
 	if err := wailsApp.Run(); err != nil {
 		log.Fatal(err)
+	}
+}
+
+func addClipboardMenu(wailsApp *application.App, a *app) {
+	menu := wailsApp.NewMenu()
+	if runtime.GOOS == "darwin" {
+		menu.AddRole(application.AppMenu)
+	}
+	edit := menu.AddSubmenu("Edit")
+	copyAccelerator, pasteAccelerator := "Cmd+c", "Cmd+v"
+	if runtime.GOOS != "darwin" {
+		copyAccelerator = "Ctrl+Shift+c"
+		pasteAccelerator = "Ctrl+Shift+v"
+	}
+	edit.Add("Copy").
+		SetAccelerator(copyAccelerator).
+		OnClick(func(_ *application.Context) { a.copySelection() })
+	edit.Add("Paste").
+		SetAccelerator(pasteAccelerator).
+		OnClick(func(_ *application.Context) { a.pasteClipboard() })
+	wailsApp.Menu.Set(menu)
+}
+
+func (a *app) activeTerminal() *fluidui.Terminal {
+	if a.active < 0 || a.active >= len(a.tabs) {
+		return nil
+	}
+	t := a.tabs[a.active]
+	if t == nil || !t.open {
+		return nil
+	}
+	return t.term
+}
+
+func (a *app) copySelection() {
+	if term := a.activeTerminal(); term != nil && term.CopySelection() {
+		a.status.Set("Copied terminal selection")
+		return
+	}
+	// On macOS Cmd+C should interrupt the foreground process when there is no
+	// selected text, matching a normal terminal shell.
+	if runtime.GOOS == "darwin" {
+		if sess := a.tabs[a.active].sess; sess != nil {
+			_, _ = sess.Write([]byte{3})
+		}
+	}
+}
+
+func (a *app) pasteClipboard() {
+	if a.clipboard == nil {
+		a.status.Set("System clipboard is unavailable")
+		return
+	}
+	text, ok := a.clipboard.Text()
+	if !ok {
+		a.status.Set("Could not read the system clipboard")
+		return
+	}
+	if term := a.activeTerminal(); term != nil {
+		if err := term.SendPaste(text); err != nil {
+			a.status.Set("Could not paste into the terminal: " + err.Error())
+		}
 	}
 }
 
