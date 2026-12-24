@@ -17,21 +17,22 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Jonconradt/ash/internal/ashenv"
 	"github.com/Jonconradt/ash/internal/localize"
 	mcpclient "github.com/Jonconradt/ash/internal/mcp"
 )
 
 const (
 	// #nosec G101 -- these are environment variable names, not secrets.
-	aiEnvEndpoint = "ASH_AI_ENDPOINT"
+	aiEnvEndpoint = ashenv.EndpointKey
 	// #nosec G101 -- these are environment variable names, not secrets.
-	aiEnvModel = "ASH_AI_MODEL"
+	aiEnvModel = ashenv.ModelKey
 	// #nosec G101 -- these are environment variable names, not secrets.
 	aiEnvAuthType = "ASH_AI_AUTH_TYPE"
 	// #nosec G101 -- these are environment variable names, not secrets.
 	aiEnvAuthToken = "ASH_AI_AUTH_TOKEN"
 	// #nosec G101 -- these are environment variable names, not secrets.
-	aiEnvProvider = "ASH_AI_PROVIDER"
+	aiEnvProvider = ashenv.ProviderKey
 	// #nosec G101 -- these are environment variable names, not secrets.
 	aiEnvCache = "ASH_AI_CACHE"
 	// ashEnvAlwaysOpenAIAPI, when truthy, routes the Ollama provider through the

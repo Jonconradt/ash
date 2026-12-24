@@ -29,7 +29,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Jonconradt/ash/internal/ashenv"
 	"github.com/Jonconradt/ash/internal/uistyle"
+	"github.com/Jonconradt/ash/internal/workspace"
 
 	protocommon "github.com/sigstore/protobuf-specs/gen/pb-go/common/v1"
 	rekorV1 "github.com/sigstore/protobuf-specs/gen/pb-go/rekor/v1"
@@ -386,7 +388,7 @@ func embeddedUpgradeAsset(name string) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		return buildFishEnvironmentFile(string(env)), nil
+		return ashenv.RenderFish(string(env)), nil
 	}
 	return readEmbeddedBootstrapAsset(filepath.ToSlash(filepath.Join("ash_bootstrap", name)))
 }
@@ -706,11 +708,11 @@ func syncUpgradeAssets(candidateRoot string, options upgradeOptions, stdout io.W
 			if err != nil {
 				return err
 			}
-			content = []byte(buildManagedAshEnv(values))
+			content = []byte(ashenv.Render(values))
 		}
 		candidateFiles[name] = content
 	}
-	candidateFiles[".ash_fish_env.fish"] = buildFishEnvironmentFile(string(candidateFiles[".ash_env"]))
+	candidateFiles[".ash_fish_env.fish"] = ashenv.RenderFish(string(candidateFiles[".ash_env"]))
 	var reader *bufio.Reader
 	if !options.replace && !options.skipCustomized && stdinIsInteractive() {
 		reader = bufio.NewReader(os.Stdin)
@@ -859,7 +861,7 @@ func writeUpgradeAsset(destination string, content []byte, executable bool) erro
 }
 
 func writeUpgradeAssetMode(destination string, content []byte, mode os.FileMode) error {
-	return writeFileAtomically(destination, content, mode)
+	return workspace.WriteFileAtomically(destination, content, mode)
 }
 
 func snapshotUpgradeFiles(paths []string) ([]upgradeFileSnapshot, error) {

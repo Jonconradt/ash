@@ -2,40 +2,22 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+
+	"github.com/Jonconradt/ash/internal/workspace"
 )
 
-// Config is the prototype's own settings file (ash-terminal.json next to
-// the working directory, or $ASH_TERMINAL_CONFIG). It deliberately does
-// NOT read or write Jon's real ash configuration. No real API keys belong
-// in this file during prototyping; the field exists so the UX is real.
+// Config contains terminal preferences only. Ash settings are managed separately.
 type Config struct {
-	Provider   string  `json:"provider"`
-	Endpoint   string  `json:"endpoint"`
-	Model      string  `json:"model"`
-	APIKey     string  `json:"api_key"`
-	Command    string  `json:"command"` // empty = ash if on PATH, else $SHELL
+	Command    string  `json:"command"` // empty = $SHELL, or Bash if unset
 	FontSize   float64 `json:"font_size"`
 	Scrollback int     `json:"scrollback_lines"`
 }
 
-const apiKeyPlaceholder = "sk-… (placeholder — do not commit a real key)"
-
-// Providers ash supports: any OpenAI-compatible endpoint plus named ones.
-var providers = []string{
-	"OpenAI-compatible (custom endpoint)",
-	"OpenAI", "Anthropic", "Google", "Mistral", "Cohere", "Groq",
-	"xAI", "DeepSeek", "Together AI", "OpenRouter", "HuggingFace",
-	"AWS Bedrock",
-}
-
 func defaultConfig() Config {
 	return Config{
-		Provider:   "OpenAI-compatible (custom endpoint)",
-		Endpoint:   "http://localhost:11434/v1",
-		Model:      "gemma4:31b-cloud",
-		APIKey:     apiKeyPlaceholder,
 		FontSize:   13,
 		Scrollback: 5000,
 	}
@@ -57,20 +39,25 @@ func configPath() string {
 	return "ash-terminal.json"
 }
 
-func loadConfig() Config {
+func loadConfig() (Config, error) {
 	cfg := defaultConfig()
 	data, err := os.ReadFile(configPath())
-	if err != nil {
-		return cfg
+	if errors.Is(err, os.ErrNotExist) {
+		return cfg, nil
 	}
-	_ = json.Unmarshal(data, &cfg)
+	if err != nil {
+		return cfg, err
+	}
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		return defaultConfig(), err
+	}
 	if cfg.FontSize <= 0 {
 		cfg.FontSize = 13
 	}
 	if cfg.Scrollback <= 0 {
 		cfg.Scrollback = 5000
 	}
-	return cfg
+	return cfg, nil
 }
 
 func saveConfig(cfg Config) error {
@@ -79,4 +66,15 @@ func saveConfig(cfg Config) error {
 		return err
 	}
 	return os.WriteFile(configPath(), append(data, '\n'), 0o600)
+}
+
+func ashSettingsRoot() (string, error) {
+	if err := workspace.ValidateBaseDirs(); err != nil {
+		return "", err
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return workspace.Root(home), nil
 }

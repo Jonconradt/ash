@@ -10,7 +10,6 @@ package main
 // builds and runs on Windows, and opening a tab reports this clearly
 // instead of failing obscurely.
 
-func startSession(cfg Config, cols, rows int, onOutput func([]byte)) (session, string, error) {
-	_, _, label := commandFor(cfg)
-	return nil, label, errSessionUnsupported
+func startSession(_ tabCommand, _, _ int, _ func([]byte)) (session, error) {
+	return nil, errSessionUnsupported
 }

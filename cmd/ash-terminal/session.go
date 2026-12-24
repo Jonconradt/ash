@@ -4,7 +4,11 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
+
+	"github.com/Jonconradt/ash/internal/workspace"
 )
 
 // session is one terminal tab's process attached to a PTY (Unix) or, later,
@@ -17,41 +21,60 @@ type session interface {
 	Done() <-chan struct{}
 }
 
-// commandFor decides what a new tab runs: the configured command if set,
-// else `ash` if it is on PATH, else the user's shell. ash is a
-// shell-integrated assistant, so running the shell and invoking ash inside
-// it is also a first-class path; the Settings panel exposes the choice.
-func commandFor(cfg Config) (name string, args []string, label string) {
-	if strings.TrimSpace(cfg.Command) != "" {
-		parts := strings.Fields(cfg.Command)
-		return parts[0], parts[1:], parts[0]
-	}
-	if path, err := exec.LookPath("ash"); err == nil {
-		return path, nil, "ash"
-	}
-	shell := os.Getenv("SHELL")
-	if shell == "" {
-		shell = "/bin/bash"
-	}
-	return shell, []string{"-l"}, shell
+type tabCommand struct {
+	name  string
+	args  []string
+	label string
 }
 
-func sessionEnv(cfg Config) []string {
-	env := os.Environ()
-	env = append(env,
-		"TERM=xterm-256color",
-		"COLORTERM=truecolor",
-		// ash configuration, exported so an ash invoked in the tab picks up
-		// the Settings panel values. Names are this prototype's convention;
-		// map them to ash's real config once that surface is pinned down.
-		"ASH_PROVIDER="+cfg.Provider,
-		"ASH_MODEL="+cfg.Model,
-		"ASH_ENDPOINT="+cfg.Endpoint,
-	)
-	if cfg.APIKey != "" && cfg.APIKey != apiKeyPlaceholder {
-		env = append(env, "ASH_API_KEY="+cfg.APIKey)
+func commandFor(cfg Config) tabCommand {
+	if parts := strings.Fields(cfg.Command); len(parts) != 0 {
+		return tabCommand{parts[0], parts[1:], parts[0]}
 	}
-	return env
+	shell := defaultShell()
+	return tabCommand{shell, []string{"-i"}, filepath.Base(shell)}
+}
+
+func defaultShell() string {
+	if shell := os.Getenv("SHELL"); shell != "" {
+		return shell
+	}
+	return "/bin/bash"
+}
+
+func integrationCommand() (tabCommand, error) {
+	if runtime.GOOS == "windows" {
+		return tabCommand{}, errSessionUnsupported
+	}
+	shell := defaultShell()
+	switch filepath.Base(shell) {
+	case "bash", "zsh", "fish":
+	default:
+		return tabCommand{}, fmt.Errorf("ash integration is not available for %s; use Bash, Zsh, or Fish", shell)
+	}
+	path, err := findAsh()
+	if err != nil {
+		return tabCommand{}, err
+	}
+	return tabCommand{path, []string{"install", "--shell", shell, "--shell-integration"}, "ash setup"}, nil
+}
+
+func findAsh() (string, error) {
+	if path, err := exec.LookPath("ash"); err == nil {
+		return path, nil
+	}
+	// Apps opened from the desktop may not inherit the shell's PATH.
+	if home, err := os.UserHomeDir(); err == nil {
+		for _, path := range []string{
+			filepath.Join(workspace.DataRoot(home), "bin", "ash"),
+			filepath.Join(home, ".local", "bin", "ash"),
+		} {
+			if resolved, err := exec.LookPath(path); err == nil {
+				return resolved, nil
+			}
+		}
+	}
+	return "", fmt.Errorf("the ash executable was not found; install ash before enabling shell integration")
 }
 
 var errSessionUnsupported = fmt.Errorf("PTY sessions are not implemented on this platform yet (Windows needs a ConPTY implementation in session_windows.go)")

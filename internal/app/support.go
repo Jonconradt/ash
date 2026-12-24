@@ -61,7 +61,6 @@ var (
 	osUserHomeDir       = os.UserHomeDir
 	osReadFile          = os.ReadFile
 	osWriteFile         = os.WriteFile
-	atomicWriteFile     = writeFileAtomically
 	stdinIsInteractive  = isInteractiveStdin
 	readPromptFromStdin = readAllPromptFromStdin
 	execLookPath        = exec.LookPath

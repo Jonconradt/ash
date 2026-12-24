@@ -12,10 +12,10 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 
+	"github.com/Jonconradt/ash/internal/ashenv"
 	"github.com/Jonconradt/ash/internal/localize"
 	"github.com/Jonconradt/ash/internal/uistyle"
 )
@@ -321,7 +321,7 @@ func maybeConfigureInstallEnv(stdout, stderr io.Writer, dryRun bool) error {
 		return err
 	}
 
-	if err := osWriteFile(path, []byte(buildManagedAshEnv(values)), 0o600); err != nil {
+	if err := osWriteFile(path, []byte(ashenv.Render(values)), 0o600); err != nil {
 		return err
 	}
 	_, _ = fmt.Fprintln(stdout, localize.Format("install.updated_file", []any{path}))
@@ -411,7 +411,7 @@ func ashEnvFilePath() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(root, ".ash_env"), nil
+	return filepath.Join(root, ashenv.FileName), nil
 }
 
 // promptInstallEnvValues collects the AI endpoint and authentication values needed to create a managed ash environment file.
@@ -535,25 +535,6 @@ func promptOptional(reader *bufio.Reader, stdout io.Writer, key string) (string,
 		return "", err
 	}
 	return strings.TrimSpace(line), nil
-}
-
-// buildManagedAshEnv renders the managed ash environment file content from the supplied key/value settings.
-func buildManagedAshEnv(values map[string]string) string {
-	keys := make([]string, 0, len(values))
-	for key := range values {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-
-	var b strings.Builder
-	b.WriteString("# managed by ash install\n")
-	b.WriteString("if [ -z \"${ASH_SESSION_ID:-}\" ]; then\n")
-	b.WriteString("\texport ASH_SESSION_ID=\"$(head -c 100 /dev/urandom | LC_ALL=C tr -dc 'a-zA-Z0-9' | fold -w 16 | head -n 1)\"\n")
-	b.WriteString("fi\n")
-	for _, key := range keys {
-		fmt.Fprintf(&b, "export %s=%s\n", key, shellQuote(values[key]))
-	}
-	return b.String()
 }
 
 // finalizeInstallWorkspace hardens ash's private config and data directories.

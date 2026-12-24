@@ -1,4 +1,4 @@
-// ash-terminal: a FluidUI terminal with tabs that runs ash (or your shell),
+// ash-terminal: a FluidUI terminal with interactive shell tabs,
 // plus a settings panel for ash configuration. Prototype — see README.md.
 //
 // Architecture: FluidUI ships a native retained Terminal component
@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/Jonconradt/ash/internal/ashenv"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/fluidui"
 	"github.com/wailsapp/wails/v3/pkg/fluidui/window"
@@ -43,12 +44,11 @@ type app struct {
 	mu    sync.Mutex
 	queue []queuedChunk
 
-	provider *fluidui.Property[string]
-	endpoint *fluidui.Property[string]
-	model    *fluidui.Property[string]
-	apiKey   *fluidui.Property[string]
-	command  *fluidui.Property[string]
-	fontSize *fluidui.Property[float64]
+	provider           *fluidui.Property[string]
+	endpoint           *fluidui.Property[string]
+	model              *fluidui.Property[string]
+	ashSettingsEnabled *fluidui.Property[bool]
+	command            *fluidui.Property[string]
 }
 
 type queuedChunk struct {
@@ -74,19 +74,21 @@ func main() {
 }
 
 func newApp() *app {
-	cfg := loadConfig()
+	cfg, err := loadConfig()
 	a := &app{
-		cfg:          cfg,
-		cols:         110,
-		rows:         32,
-		showSettings: fluidui.NewProperty(false),
-		status:       fluidui.NewProperty(""),
-		provider:     fluidui.NewProperty(cfg.Provider),
-		endpoint:     fluidui.NewProperty(cfg.Endpoint),
-		model:        fluidui.NewProperty(cfg.Model),
-		apiKey:       fluidui.NewProperty(cfg.APIKey),
-		command:      fluidui.NewProperty(cfg.Command),
-		fontSize:     fluidui.NewProperty(cfg.FontSize),
+		cfg:                cfg,
+		cols:               110,
+		rows:               32,
+		showSettings:       fluidui.NewProperty(false),
+		status:             fluidui.NewProperty(""),
+		provider:           fluidui.NewProperty(""),
+		endpoint:           fluidui.NewProperty(""),
+		model:              fluidui.NewProperty(""),
+		ashSettingsEnabled: fluidui.NewProperty(false),
+		command:            fluidui.NewProperty(cfg.Command),
+	}
+	if err != nil {
+		a.status.Set("Could not read terminal settings: " + err.Error())
 	}
 	for i := range a.tabs {
 		a.tabs[i] = &tab{
@@ -104,7 +106,7 @@ func (a *app) newView() (*window.View, error) {
 	if err := ui.AddTree(a.content()); err != nil {
 		return nil, err
 	}
-	a.openTab(0)
+	a.openTab(0, commandFor(a.cfg))
 	return &window.View{
 		UI:     ui,
 		Update: a.drainQueue,
@@ -154,21 +156,21 @@ func (a *app) layout(width, height int) error {
 	return nil
 }
 
-func (a *app) openTab(i int) {
+func (a *app) openTab(i int, command tabCommand) {
 	t := a.tabs[i]
 	if !t.open {
 		t.open = true
 		t.buttonVisible.Set(true)
 		idx := i
-		sess, label, err := startSession(a.cfg, a.cols, a.rows, func(chunk []byte) {
+		sess, err := startSession(command, a.cols, a.rows, func(chunk []byte) {
 			a.mu.Lock()
 			a.queue = append(a.queue, queuedChunk{tab: idx, data: chunk})
 			a.mu.Unlock()
 		})
 		t.sess = sess
-		t.title.Set(fmt.Sprintf("%d · %s", i+1, shortTitle(label)))
+		t.title.Set(fmt.Sprintf("%d · %s", i+1, shortTitle(command.label)))
 		if err != nil {
-			a.enqueueText(i, "\r\n  Could not start "+label+": "+err.Error()+"\r\n")
+			a.enqueueText(i, "\r\n  Could not start "+command.label+": "+err.Error()+"\r\n")
 		}
 	}
 	a.activate(i)
@@ -199,10 +201,10 @@ func (a *app) activate(i int) {
 	}
 }
 
-func (a *app) newTab() {
+func (a *app) newTab(command tabCommand) {
 	for i, t := range a.tabs {
 		if !t.open {
-			a.openTab(i)
+			a.openTab(i, command)
 			return
 		}
 	}
@@ -229,30 +231,82 @@ func (a *app) closeTab(i int) {
 				return
 			}
 		}
-		a.openTab(0)
+		a.openTab(0, commandFor(a.cfg))
 	}
 }
 
 func (a *app) toggleSettings() {
 	show := !a.showSettings.Get()
+	if show {
+		a.loadAshSettings()
+	}
 	a.showSettings.Set(show)
 	for j, t := range a.tabs {
 		t.visible.Set(!show && j == a.active && t.open)
 	}
 }
 
-func (a *app) saveSettings() {
-	a.cfg.Provider = a.provider.Get()
-	a.cfg.Endpoint = a.endpoint.Get()
-	a.cfg.Model = a.model.Get()
-	a.cfg.APIKey = a.apiKey.Get()
-	a.cfg.Command = a.command.Get()
-	a.cfg.FontSize = a.fontSize.Get()
-	if err := saveConfig(a.cfg); err != nil {
-		a.status.Set("Save failed: " + err.Error())
+func (a *app) loadAshSettings() {
+	root, err := ashSettingsRoot()
+	var cfg ashenv.AISettings
+	if err == nil {
+		cfg, err = ashenv.LoadAI(root)
+	}
+	a.ashSettingsEnabled.Set(err == nil)
+	if err != nil {
+		a.status.Set("Could not read ash settings: " + err.Error())
+	}
+	provider := strings.ToLower(cfg.Provider)
+	switch provider {
+	case "":
+		provider = "auto"
+	case "gemini":
+		provider = "google"
+	}
+	a.provider.Set(provider)
+	a.endpoint.Set(cfg.Endpoint)
+	a.model.Set(cfg.Model)
+}
+
+func (a *app) saveAshSettings() {
+	root, err := ashSettingsRoot()
+	if err == nil {
+		provider := a.provider.Get()
+		if provider == "auto" {
+			provider = ""
+		}
+		err = ashenv.SaveAI(root, ashenv.AISettings{
+			Provider: provider,
+			Endpoint: a.endpoint.Get(),
+			Model:    a.model.Get(),
+		})
+	}
+	if err != nil {
+		a.status.Set("Could not save ash settings: " + err.Error())
 		return
 	}
-	a.status.Set("Saved to " + configPath() + " — new tabs pick it up; running sessions keep their environment")
+	a.status.Set("Ash settings saved. Open a new shell tab to use them.")
+}
+
+func (a *app) saveTerminalSettings() {
+	cfg := a.cfg
+	cfg.Command = a.command.Get()
+	if err := saveConfig(cfg); err != nil {
+		a.status.Set("Could not save terminal settings: " + err.Error())
+		return
+	}
+	a.cfg = cfg
+	a.status.Set("Terminal settings saved for new tabs.")
+}
+
+func (a *app) setupIntegration() {
+	command, err := integrationCommand()
+	if err != nil {
+		a.status.Set("Could not open ash setup: " + err.Error())
+		return
+	}
+	a.status.Set("Complete setup in the ash setup tab, then open a new shell tab.")
+	a.newTab(command)
 }
 
 func (a *app) content() fluidui.Element {
@@ -268,7 +322,7 @@ func (a *app) content() fluidui.Element {
 	}
 	strip = append(strip,
 		fluidui.Button("+ New tab").ID("new-tab").Variant(fluidui.Ghost).
-			OnClick(func() { a.newTab() }),
+			OnClick(func() { a.newTab(commandFor(a.cfg)) }),
 		fluidui.Button("× Close").ID("close-tab").Variant(fluidui.Ghost).
 			OnClick(func() { a.closeTab(a.active) }),
 		fluidui.Button("Settings").ID("settings").Variant(fluidui.Ghost).
@@ -321,9 +375,14 @@ func (a *app) content() fluidui.Element {
 }
 
 func (a *app) settingsPanel() fluidui.Element {
-	options := make([]fluidui.SelectOption, len(providers))
-	for i, p := range providers {
-		options[i] = fluidui.SelectOption{Value: p, Label: p}
+	options := []fluidui.SelectOption{
+		{Value: "auto", Label: "Auto-detect from endpoint"},
+		{Value: "ollama", Label: "Ollama"},
+		{Value: "openai", Label: "OpenAI-compatible"},
+		{Value: "anthropic", Label: "Anthropic"},
+		{Value: "google", Label: "Google Gemini"},
+		{Value: "cohere", Label: "Cohere"},
+		{Value: "bedrock", Label: "AWS Bedrock"},
 	}
 	field := func(label string, control fluidui.Element) fluidui.Element {
 		return fluidui.FlexColumn(
@@ -331,23 +390,32 @@ func (a *app) settingsPanel() fluidui.Element {
 			control.Fluid(),
 		).Gap(4)
 	}
-	return fluidui.FlexColumn(
-		fluidui.Text("ash configuration").FontSize(20).Weight(600),
-		fluidui.Text("Prototype settings file — not your real ash config. New tabs export these as ASH_PROVIDER / ASH_MODEL / ASH_ENDPOINT.").
-			FontSize(12),
+	settings := fluidui.FlexColumn(
+		fluidui.Text("Ash configuration").FontSize(20).Weight(600),
 		field("Provider", fluidui.Select().ID("provider").Options(options).BindValue(a.provider)),
-		field("Endpoint URL (OpenAI-compatible)", fluidui.Input().ID("endpoint").
-			Placeholder("http://localhost:11434/v1").BindValue(a.endpoint)),
+		field("Endpoint URL", fluidui.Input().ID("endpoint").
+			Placeholder("http://localhost:11434").BindValue(a.endpoint)),
 		field("Model", fluidui.Input().ID("model").
-			Placeholder("gemma4:31b-cloud").BindValue(a.model)),
-		field("API key", fluidui.Input().ID("api-key").
-			Placeholder(apiKeyPlaceholder).BindValue(a.apiKey)),
-		field("Tab command (empty = ash if on PATH, else your shell)", fluidui.Input().ID("command").
-			Placeholder("ash").BindValue(a.command)),
+			Placeholder("Model name").BindValue(a.model)),
+		fluidui.Text("Changing provider or endpoint may require updating your API key separately.").
+			FontSize(12).Weight(600),
+		fluidui.Text("Any existing key remains configured and may be sent to the new endpoint.").
+			FontSize(12),
+		fluidui.Button("Save ash settings").ID("save-ash").BindEnabled(a.ashSettingsEnabled).
+			OnClick(a.saveAshSettings),
+		fluidui.Text("Shell integration").FontSize(16).Weight(600),
+		fluidui.Text("Setup opens ash's installer in a tab and updates your shell startup files.").
+			FontSize(12),
+		fluidui.Button("Set up ash shell integration").ID("setup-ash").Variant(fluidui.Outline).
+			OnClick(a.setupIntegration),
+		fluidui.Text("Terminal preferences").FontSize(16).Weight(600),
+		field("Tab command (empty uses $SHELL, or Bash if unset)", fluidui.Input().ID("command").
+			Placeholder("Use the default shell").BindValue(a.command)),
 		fluidui.FlexRow(
-			fluidui.Button("Save").ID("save").OnClick(func() { a.saveSettings() }),
+			fluidui.Button("Save terminal settings").ID("save-terminal").OnClick(a.saveTerminalSettings),
 			fluidui.Button("Back to terminal").ID("back").Variant(fluidui.Outline).
 				OnClick(func() { a.toggleSettings() }),
 		).Gap(8),
-	).ID("settings-panel").Gap(12).Padding(16).BindVisible(a.showSettings)
+	).Gap(12).Padding(16)
+	return fluidui.ScrollArea(settings).ID("settings-panel").Grow(1).BindVisible(a.showSettings)
 }

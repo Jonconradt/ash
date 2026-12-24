@@ -18,6 +18,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Jonconradt/ash/internal/ashenv"
 )
 
 const schedulerSchemaVersion = 1
@@ -132,10 +134,7 @@ func buildScheduledInvocationScriptWithEnv(prompt, cwd string, env map[string]st
 
 // shellQuote escapes a string so it can be safely embedded in a shell command.
 func shellQuote(value string) string {
-	if value == "" {
-		return "''"
-	}
-	return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"
+	return ashenv.Quote(value)
 }
 
 // schedulerLogFilePath returns the log file path for the current ash session, using the scheduled-task suffix when applicable.

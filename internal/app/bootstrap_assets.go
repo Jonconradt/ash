@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Jonconradt/ash/internal/ashenv"
 	"github.com/Jonconradt/ash/internal/localize"
 )
 
@@ -79,7 +80,7 @@ func installEmbeddedBootstrapAssets(overwrite bool, skipPath string, dryRun bool
 		dstPath string
 		mode    fs.FileMode
 	}{
-		{srcPath: "ash_bootstrap/.ash_env", dstPath: filepath.Join(root, ".ash_env"), mode: 0o600},
+		{srcPath: "ash_bootstrap/.ash_env", dstPath: filepath.Join(root, ashenv.FileName), mode: 0o600},
 		{srcPath: "ash_bootstrap/.ash_system", dstPath: filepath.Join(root, systemFileName), mode: 0o600},
 		{srcPath: "ash_bootstrap/.ash_allow", dstPath: filepath.Join(root, allowFileName), mode: 0o600},
 		{srcPath: "ash_bootstrap/.ash_deny", dstPath: filepath.Join(root, denyFileName), mode: 0o600},
@@ -103,11 +104,11 @@ func installEmbeddedBootstrapAssets(overwrite bool, skipPath string, dryRun bool
 		}
 	}
 
-	envContent, err := osReadFile(filepath.Join(root, ".ash_env"))
+	envContent, err := osReadFile(filepath.Join(root, ashenv.FileName))
 	if err != nil {
 		return fmt.Errorf("read managed ash env: %w", err)
 	}
-	if err := installManagedAssetFile(filepath.Join(root, ".ash_fish_env.fish"), buildFishEnvironmentFile(string(envContent)), true, 0o600, stdout, false); err != nil {
+	if err := installManagedAssetFile(filepath.Join(root, ashenv.FishFileName), ashenv.RenderFish(string(envContent)), true, 0o600, stdout, false); err != nil {
 		return err
 	}
 	if err := osMkdirAll(filepath.Join(dataRoot, "plugins"), 0o700); err != nil {
@@ -160,7 +161,7 @@ func bootstrapAssetContent(srcPath, dstPath string, overwrite bool) ([]byte, err
 		values = preserved
 	}
 
-	return []byte(buildManagedAshEnv(values)), nil
+	return []byte(ashenv.Render(values)), nil
 }
 
 func preservedAshEnvValues(path string) (map[string]string, error) {
@@ -183,7 +184,7 @@ func preservedAshEnvValues(path string) (map[string]string, error) {
 
 	values := map[string]string{}
 	for line := range strings.SplitSeq(string(content), "\n") {
-		key, value, ok := parseExportAssignment(line)
+		key, value, ok := ashenv.ParseExport(line)
 		if !ok {
 			continue
 		}
@@ -193,73 +194,6 @@ func preservedAshEnvValues(path string) (map[string]string, error) {
 		values[key] = value
 	}
 	return values, nil
-}
-
-func parseExportAssignment(line string) (string, string, bool) {
-	trimmed := strings.TrimSpace(line)
-	if !strings.HasPrefix(trimmed, "export ") {
-		return "", "", false
-	}
-	body := strings.TrimSpace(strings.TrimPrefix(trimmed, "export "))
-	parts := strings.SplitN(body, "=", 2)
-	if len(parts) != 2 {
-		return "", "", false
-	}
-	key := strings.TrimSpace(parts[0])
-	if key == "" {
-		return "", "", false
-	}
-	value, ok := parseShellExportValue(strings.TrimSpace(parts[1]))
-	if !ok {
-		return "", "", false
-	}
-	return key, value, true
-}
-
-func parseShellExportValue(raw string) (string, bool) {
-	if raw == "" {
-		return "", true
-	}
-	if len(raw) >= 2 && raw[0] == '\'' && raw[len(raw)-1] == '\'' {
-		inner := raw[1 : len(raw)-1]
-		return strings.ReplaceAll(inner, `'\''`, `'`), true
-	}
-	if len(raw) >= 2 && raw[0] == '"' && raw[len(raw)-1] == '"' {
-		unquoted, err := strconv.Unquote(raw)
-		if err != nil {
-			return "", false
-		}
-		return unquoted, true
-	}
-	return raw, true
-}
-
-func buildFishEnvironmentFile(content string) []byte {
-	var b strings.Builder
-	b.WriteString("# managed by ash install\n")
-	b.WriteString("if not set -q ASH_SESSION_ID\n")
-	b.WriteString("\tset -gx ASH_SESSION_ID (command head -c 100 /dev/urandom | command tr -dc 'a-zA-Z0-9' | command fold -w 16 | command head -n 1)\n")
-	b.WriteString("end\n")
-	for line := range strings.SplitSeq(content, "\n") {
-		key, value, ok := parseExportAssignment(line)
-		if !ok || !fishEnvironmentKeyAllowed(key) {
-			continue
-		}
-		b.WriteString("set -gx ")
-		b.WriteString(key)
-		b.WriteString(" ")
-		b.WriteString(fishQuotedValue(value))
-		b.WriteString("\n")
-	}
-	return []byte(b.String())
-}
-
-func fishEnvironmentKeyAllowed(key string) bool {
-	return strings.HasPrefix(key, "ASH_AI_")
-}
-
-func fishQuotedValue(value string) string {
-	return "'" + strings.ReplaceAll(strings.ReplaceAll(value, "\\", "\\\\"), "'", "\\'") + "'"
 }
 
 // missingAllowlistAdditions returns baseline entries absent from an existing policy file.

@@ -17,16 +17,15 @@ type unixSession struct {
 	once sync.Once
 }
 
-func startSession(cfg Config, cols, rows int, onOutput func([]byte)) (session, string, error) {
-	name, args, label := commandFor(cfg)
-	cmd := exec.Command(name, args...)
-	cmd.Env = sessionEnv(cfg)
+func startSession(command tabCommand, cols, rows int, onOutput func([]byte)) (session, error) {
+	cmd := exec.Command(command.name, command.args...)
+	cmd.Env = append(os.Environ(), "TERM=xterm-256color", "COLORTERM=truecolor")
 	if home, err := os.UserHomeDir(); err == nil {
 		cmd.Dir = home
 	}
 	ptmx, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: uint16(cols), Rows: uint16(rows)})
 	if err != nil {
-		return nil, label, err
+		return nil, err
 	}
 	s := &unixSession{ptmx: ptmx, cmd: cmd, done: make(chan struct{})}
 	go func() {
@@ -45,7 +44,7 @@ func startSession(cfg Config, cols, rows int, onOutput func([]byte)) (session, s
 		_ = cmd.Wait()
 		close(s.done)
 	}()
-	return s, label, nil
+	return s, nil
 }
 
 func (s *unixSession) Write(p []byte) (int, error) { return s.ptmx.Write(p) }

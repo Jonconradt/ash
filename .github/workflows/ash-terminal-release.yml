@@ -1,194 +1,3 @@
-
-Dec 21 at 6:03 PM
-Assistant message: Tomorrow's overlap, now that today's interviews are done: Tue Dec 22 still has both the Red Cross shift 10:00 AM–3:00 PM ET at 431 18th St NW in DC and Heidi's court hearing 11:00 AM–12:00 PM ET at 4110 Chain Bridge Rd in Fairfax, with you accepted on the hearing. Both can't be done in full — court-first means arriving at HQ around 1:00 PM at best via Reston Town Center / Silver Line to Farragut West, leaving roughly a two-hour shift. You're also Red Cross on-call Dec 21–22, and dinner with Heidi at The Simon is 6:30 PM tomorrow, so the evening is unaffected either way.
-
-Which takes precedence tomorrow — the court hearing or the Red Cross shift? I won't rearrange anything or contact anyone until you choose.
-
-[[hatch_widget:widget-60589747-53b8-4912-bbb9-c4dddf5b89ed]]
-User message: I've already handled tomorrow's overlap
-Assistant message: Got it — leaving tomorrow as you've arranged it, and I won't raise it again.
-Dec 22 at 7:36 AM
-Assistant message: Two things before your 10 AM Red Cross shift.
-
-Overnight (1:37 AM), Cliff Holtz emailed all employees and volunteers: the Washington Post reported GSA has agreed to sell the national headquarters — the building you're heading to — to the Trump Library Foundation. Red Cross learned of it from a journalist, has now heard back from GSA and the White House, and is scheduling meetings. His ask: don't comment or speculate publicly, including on social media; point public questions to the official statement on redcross.org and media to Media@redcross.org. Expect it to be the talk of the building today.
-
-Timing check on the back end: your shift now ends 1:15 PM, and "AI" at Mark Wilson's in Herndon starts at 2:00. The Silver Line ride alone is ~37 minutes, plus waiting, getting to your car at Reston Town Center, and driving to Herndon puts you there roughly 2:20–2:35 if you leave HQ at 1:15. Leaving around 12:40 gets you to Mark's on time. Weather's easy — partly cloudy, high ~54°F, no rain — and dinner with Heidi at The Simon at 6:30 is unaffected.
-
-Want a heads-up drafted to Mark Wilson about possibly arriving late, or will you leave HQ early?
-
-[[hatch_widget:widget-bf6acd42-4610-4798-ae3c-50bb2e71b480]]
-User message: I'll be driving today
-Assistant message: Got it — driving changes the math in your favor. Leaving HQ at 1:15, DC to Mark Wilson's in Herndon is roughly 45–60 minutes depending on traffic, so you'd land around 2:00–2:15 rather than 2:20–2:35 via the Silver Line. Still a touch tight for a 2:00 start, but no need to cut the shift short at 12:40 unless traffic looks bad when you leave.
-Dec 22 at 8:41 AM
-Assistant message: ⚠️ Cash-flow warning — Premier Checking projected below $10,000
-
-What changed: the Chase autopay posted (pending Dec 21) at **$9,018.12**, far above the $3,258.87 estimate used in recent runs. With your Dec 20 transfers (net −$6,000 to savings) and a $200 check also pending, Premier Checking …8064 available balance is **$12,983.20** (current $28,201.32 before pending items).
-
-Expected expenses, next 14 days (Dec 22–Jan 5): $7,119.63
-- Dec 27: Wells Fargo card autopay $4,258.23 → projected $8,724.97 (crosses the $10,000 floor here)
-- Dec 30: Mass Mutual $314.07, Verizon $54.99
-- Jan 2: Anthem $1,877.60, Genesis $179.44, Verizon Wireless $235.30
-- Jan 4: CHECK $200
-
-Projected low: **$5,863.57 by Jan 4** — $4,136.43 below the floor, absent a transfer in.
-
-Platinum Savings is fine: $18,371.63 available, projected $14,307.16 after the Jan 1 mortgage payment.
-
-Please confirm you've seen this warning — it will stand until acknowledged. (Plaid balances are last reported, not live.)
-
-[[hatch_widget:widget-c4691bd7-ccbf-4765-a494-39dc303fb6a9]]
-Dec 22 at 2:37 PM
-Assistant message: Tomorrow, Wed Dec 23, has a new overlap — and your 10 AM Port & Main call just changed purpose.
-
-"AI" at Mark Wilson's now sits tomorrow 2:00–4:00 PM (updated today at 2:14 PM; Mark still shows as not yet responded), squarely inside your Network Transition block, 11 AM–5 PM at home with Heidi and Hannah accepted and outage warnings already given. As it stands you'd have to leave the cutover mid-stream, or pause it 2–4.
-
-Separately, since you submitted the Port & Main application this afternoon ($20 fee confirmed 1:59 PM), tomorrow's 10:00 call is no longer an info call. Docuverus emailed at 2:08 PM asking for photo ID and proof of income — recent consecutive pay stubs as original PDFs, bank statements if requested. The wrinkle: your Mastercard income is a fresh offer, with the official offer letter still behind the Workday account step, so standard pay stubs may not be what proves it. Worth asking leasing on the 10 AM call whether they'll accept the Mastercard offer letter plus bank statements instead, before Docuverus flags the file as unverifiable. The first Port & Main email also has a NYS fair-housing disclosure to sign or decline.
-
-I've logged the application and verification step on your Port Chester move tracker. Dinner with Heidi at The Simon tonight at 6:30 is unaffected.
-
-How do you want to handle tomorrow's 2–4 PM overlap?
-
-[[hatch_widget:widget-a6f91e47-f606-4a65-8fb3-b9614f4e7215]]
-Dec 22 at 8:18 PM
-User message: I've seen the cash-flow warning
-Assistant message: Acknowledged — the daily repeat stops.
-
-Quick sizing, since the Chase autopay blew up the earlier plan: checking needs about **$4,137** in before Dec 27 to hold the $10,000 floor through Jan 4. Moving that from Platinum Savings works on paper — savings would project to about $10,170 after the Jan 1 mortgage, just above its own floor — but it leaves both accounts thin, and the January Wells Fargo Visa autopay (~$26,419 estimated, Jan 27) still needs the Fidelity transfer in the first week of January either way.
-
-Want me to work out the exact transfer amounts, or have you already got it covered?
-User message: I've already handled tomorrow's overlap
-Assistant message: Got it — tomorrow's 2–4 PM is yours as arranged, I won't raise it again.
-Dec 23 at 5:21 AM
-User message: https://claude.dev/blog/rethinking-claude-code-best-practices/
-Assistant message: This is Anthropic's own Claude Code team saying best practices moved **from the prompt to the setup**. The frame is the part worth stealing: everywhere you step out of the loop, something else takes over — the **model**, the **harness**, or the **environment**. Their summary table: steering → model, approving → auto mode, saying no → deny rules + environment, checking → tests/hooks/CI/fresh reviewer, starting sessions → you or a main session.
-
-The four parts, compressed:
-
-**Steering.** Delete most of CLAUDE.md. Newer models don't need folder tours, "think hard," all-caps IMPORTANT/MUST (applied too widely), step-by-step procedures, or fixes for old-model mistakes. Keep only what the code can't show, with the *why* attached. A never/always in prose is still up to the model — if it can't be broken, it becomes a deny rule, hook, or CI check.
-
-**Approving.** Auto mode (a second model classifying tool calls) replaced manual approval; in their planted-dangerous-command study it blocked 89% vs ~14% of humans catching it — with the honest caveat that this measures catching, not real-world frequency. Then the deterministic layers: deny rules checked *before* the classifier, scoped by one question — "if Claude gets this wrong once, can you take it back?"; an OS sandbox so `npm test` can't exfiltrate `.env` via a dependency (explicitly *not* a security boundary); and cloud sessions where secrets simply aren't on the machine, keys injected after requests leave it.
-
-**Checking.** Acceptance tests written first and reviewed by you (shorter than reviewing the diff), deny-listed so the agent can't edit them to pass; a `verify` skill for running the app like a user; a Stop hook running `scripts/check.sh` that sends the agent back on failure (exit 2, capped at three tries); same CI on every PR with CODEOWNERS protecting the files that decide what passes; and a fresh-context reviewer agent on every PR, with a short REVIEW.md capping nits at five — one of their PRs went 50+ review rounds overnight without that cap. The clean split: fresh agent finds, working agent fixes, your pre-written rules decide merge.
-
-**Orchestrating.** A coordinator session spawning cloud threads per task; you write how work gets done once, then only say what needs to happen. Caveat they flag themselves: cloud threads don't load the repo's deny rules or hooks, so CI and review have to catch what those would have.
-
-**Mapping to your work:** this is your delegation-chain thesis, arrived at from the other direction. Their stack is attenuated authority in practice — classifier (judgment), deny rules (deterministic, pre-classifier), sandbox (OS-enforced), cloud environment (capability absence), branch rules (merge authority held by rules written before the PR existed). What they *don't* have is your chain: identity is still "Claude pushes as you", auto-mode trust is prose in a settings file, and the coordinator's authority over threads isn't a verified, monotonic reduction — it's convention plus CI. That's exactly the gap your Medium piece names. For ash specifically: the Stop-hook + check.sh pattern is HPMA primitive 6 (synthesis/verification) in miniature, and "deny rules for what you can't undo" is a cleaner scoping rule for ash's tool shim than enumerating dangerous commands. For bootstrap: their 10-point setup prompt is basically a checklist your generated template could ship — check.sh, CODEOWNERS, REVIEW.md, verify skill — and your Dec 17 review already found the template's CI unproven, which is the layer this article says everything else depends on.
-
-Caveats: it's vendor guidance for their own product (auto mode, Projects, Ship are Claude Code features, some beta/Team-only), and the safety numbers are from planted-command tests. The principles transfer; the product names don't.
-
-Want me to audit ash and bootstrap against their 10-point setup list and report the gaps?
-
-[[hatch_widget:widget-6c53e6ca-fd8a-4e65-b3b2-f2a56c2dda47]]
-Dec 23 at 7:35 AM
-Assistant message: This morning, before your 10 AM Port & Main call: the Mastercard background-check vendor email still hadn't arrived as of the 5:41 AM sweep (employment folder included). If the Workday "Review Documents - Offer" task from yesterday 4:13 PM is still unsigned, signing today — before the Dec 24–25 holiday stall — is the step most likely to release it, and it's the blocker to the Jan 10 target start.
-
-For the Port & Main call on unit 303 (Docuverus verification is complete, so this is next steps, not proof of income), the six answers that unlock the rest: approval and exact rent/fees/term in writing, Jan 7–9 move-in feasibility (that decides rug/furniture ordering), amounts due and hold period, renter's insurance requirement, the NYS fair-housing disclosure sign/decline, and keys/elevator/move-in logistics. Network Transition runs 11 AM–5 PM after that, Heidi and Hannah accepted, Todd still pending.
-
-I also updated the stale draft questions into a ready-to-send post-acceptance note to Tristan Evans — what triggers the vendor email, confirming Jan 11 as first workday (Jan 10 is a Sunday), relocation contact, and the Port Chester shuttle. Nothing sent.
-
-The full morning brief is attached.
-Assistant message: Dec 23 morning brief
-Assistant message: Want me to send the updated note to Tristan Evans, or have you already signed in Workday?
-
-[[hatch_widget:widget-79f56787-8c0b-4849-af41-92456c060b92]]
-Dec 23 at 9:15 AM
-User message: https://snyk.io/blog/building-snyk-software-factory-ai-agents/
-Assistant message: Snyk's Dec 16 post on rebuilding its own R&D around agents — "Forge," their always-on software factory. The hook: when the NSA's early-December post-quantum guidance landed, a Snyk Code rule detecting quantum-vulnerable crypto was merged within hours and live in 21 languages the next morning, built and tested through Forge. (Same NSA item behind your PQC addendum draft, incidentally.)
-
-The principle they build on is the one you'd underline: **the generator cannot be the validator** — code an agent writes needs a check from something other than that agent. Their own data backs it: AI-signed PRs failed the open-source dependency check 2.7% vs 1.7% for the rest; with independent checks in the loop, CI volume rose ~6x while first-time pass rate held near 94%, reverts fell from 1.5 to 0.4 per 100 merged PRs, and AI-signed PRs matched the rest on 30-day revert rate.
-
-What they actually changed, in order:
-- **Context first:** AGENTS.md coverage went from under half of active repos in August to over 95% by September, plus a written R&D operating system — strategy, a two-way leadership contract, a ranked list of what gives way when work collides — queryable by engineers' agents directly.
-- **Deprioritization:** a published stop-doing list; one team deleted 80,000 lines of dead code (~12% of its codebase) and 64 stale feature flags. "Agents amplify whatever you point them at."
-- **Shared infrastructure:** sandboxes where agents run autonomously with no credential access, test environments up in about a minute, a shared service map — Forge ties them together: describe a change in plain text, get a merge-ready PR with evidence for human review.
-- **Results claimed:** merged PRs per person per day 0.44 (May) → 0.94 (September); autonomous agent share of AI work 1.9% → 37.8% June–September; 56% of merged PRs carrying an AI-signed commit by October; median merged PRs per engineer per week up 148% Q4 2025→Q3 2026 vs 75.5% for the DX benchmark.
-- **Lessons:** use the factory before it's ready (every break tells you what to harden); speed moves the bottleneck to review capacity, which is where they're investing next.
-
-**Mapping to your work:** this is the Claude Code article's thesis at org scale, and it lands on your harness lane from a third direction. "Generator cannot be validator" is HPMA primitive 6 stated as an operating principle, and their sandbox-with-no-credentials is supervisor-held secrets in production. What they still don't describe is identity: Forge agents return PRs "with evidence for a human to review," but nothing on per-agent identity, attenuated scopes down a chain, or who is responsible when an autonomous agent's change ships. Their closing line — "Agents do the work. Something independent proves it holds. Humans own the bar" — is your Medium piece's argument with the responsibility chain left implicit. For Mastercard, this is also a useful reference point: it's a security vendor publicly running the exact model (autonomous agents, independent verification, evidence-bearing PRs) that AI enablement teams will be asked to govern.
-
-Caveats: it's a vendor transformation story selling Evo — the metrics are self-reported, PR throughput is a weak proxy for value, and the Forrester Wave mention is marketing. The failure-rate and revert numbers are the most credible part because they cut against the pitch.
-
-Want me to add this to the delegation-chain article's field guide as a production-scale data point?
-
-[[hatch_widget:widget-bc942541-b712-4ab1-97a3-4e1ebc1dc95f]]
-Dec 23 at 10:01 AM
-User message: Add this to the delegation-chain article's field guide
-Assistant message: Done. Added a new field-guide section, "Production evidence: the generator is not the validator," between the open-source implementations and the policy engines, with the Snyk entry labelled as a vendor transformation report (Dec 16, 2026). It carries the Forge/sandbox description, the 2.7% vs 1.7% dependency-check failure rates, the ~6x CI volume with ~94% first-time pass rate, reverts falling 1.5 → 0.4 per 100 merged PRs, and the caveat that throughput claims are self-reported while the failure/revert data is the useful evidence. It closes on the gap your essay names: no per-agent identity or attenuated authority described, so the responsibility chain stays implicit in human review.
-
-The updated article is attached.
-Assistant message: Chains of responsibility article
-Dec 23 at 7:40 PM
-User message: https://v3.wails.io/blog/wails-v3-2-released/
-https://wails.io/blog/wails-v3-2-released/
-Assistant message: Both links are the same Wails v3.2.0 release post. The headline isn't the point release — it's **FluidUI**, an experimental GPU-rendered UI toolkit in pure Go: no HTML, no JavaScript, no web view. You describe the window with Go functions, state lives in Go `Property` values, and the window follows. It's part of Wails, not a replacement — a FluidUI window is still a Wails window, so menus, dialogs, tray, events, and services work as before, and existing web frontends are untouched.
-
-What's in it: 100+ components (tables, data grids, trees, charts, docking panels, PDF viewer, video, maps), two themes with light/dark, shader-based motion via Kage, `Job` for long work with progress/cancel, and the same app running on macOS/Windows/Linux plus iOS and Android. Two details aimed squarely at your world: `wails3 shot` renders a window to PNG with no screen, and during development an AI agent can look at and use your running application — `wails3 mcp` is no longer experimental and now exposes FluidUI tools, so an agent can create a project, add components, and take screenshots.
-
-Alongside it, **Constructor**: a visual IDE built with FluidUI itself — drag components onto a canvas (screens are plain JSON view files in your project), edit the Go behind them with gopls, trace a click through actions and property changes with breakpoints, then build/package/sign for all five platforms. It can also hand a component to an AI agent to build while you watch.
-
-Also in v3.2.0: iOS/Android are no longer experimental; a frontend call that panics returns an error instead of crashing the app; 50 fixes since v3.1.0 including a security fix (updater drops credentials when a redirect leaves HTTPS). No breaking API changes, a few behavior changes listed. FluidUI and Constructor are explicitly experimental — APIs and file formats may change, rough edges documented in Known Limits. Builds use cgo on macOS/Linux, with a Go-only backend option that cross-builds without a container.
-
-**Mapping to your work:** this is the first credible "stay in Go for the whole application" desktop story. For ash, a FluidUI front end would remove the web-view/JS surface entirely — one language, one binary, and `wails3 shot` gives agents (and CI) a headless visual check, which fits your verification-first pattern. For CareerFinder's dashboard, it's a native alternative to the Tailscale web UI. The honest caveats: experimental API churn, a custom-drawn UI means accessibility and text-input maturity are open questions the post doesn't address, and GPU rendering everywhere is a bigger trusted-code surface than a system web view. Worth a prototype, not a commitment.
-
-Want me to prototype a small FluidUI front end for ash or CareerFinder to see how it feels?
-
-[[hatch_widget:widget-a2dd1e64-7a2f-4ab2-9714-e41172baeaa5]]
-User message: Prototype a small FluidUI front end for ash or CareerFinder
-Assistant message: On it — I'm prototyping a small FluidUI front end for ash: a chat-style window with transcript, input, and a stubbed reply, in its own folder so nothing in the ash repo is touched. One honest caveat up front: this machine is headless Linux, so the build may hit cgo/GPU limits — if it can't compile or render here, you'll get exactly where it stopped and what to run on VxAir to see it.
-User message: Focus on Ash. It should be a fully realized terminal with tabs that runs ash, and has a nice UX for configuration.
-Assistant message: Updated the brief: ash only, and not a chat stub — a tabbed terminal that actually runs ash (PTY-backed sessions, falling back to your shell per tab if ash isn't buildable here), plus a configuration UX for provider/model/endpoint that reads and writes a prototype-local config, never your real one and no real keys.
-
-The crux I'll report back on honestly is whether FluidUI's text rendering and input are up to a real terminal emulator — ANSI/VT parsing, scrollback, resize, key encoding — or where the experimental API stops short.
-User message: Must work on MacOS, Linux, and can be developed on Windows.
-Assistant message: Added: runs on macOS and Linux, developable on Windows. That means platform code isolated behind build tags — PTY on Unix, a clean ConPTY slot for Windows — cross-compile checks for darwin/windows from here where the toolchain allows, and per-platform build instructions in the README, including the cgo vs Go-only backend trade-off.
-Assistant message: Prototype's built, and the headline finding changes the calculus: **FluidUI already ships a native Terminal component** — full ANSI parser, scrollback, selection, mouse reporting, bracketed paste, kitty keyboard, OSC 8 links, alt screen, themes. It's not even mentioned in the release post. The hand-rolled VT parser got deleted and the prototype builds on theirs.
-
-What's in `fluidui-ash-prototype/`:
-- **Tabbed terminal** — 8 tab slots, create/close/switch, OSC titles, resize wired through to both the terminal and the PTY. Each tab runs your configured command, else `ash` if it's on PATH, else your login shell.
-- **Settings panel** — provider (all 13 ash providers plus OpenAI-compatible), endpoint, model, tab command; writes its own `ash-terminal.json` (0600), your real ash config untouched, and exports provider/model/endpoint into new tabs as environment variables. The API-key field is placeholder-only — FluidUI has no password-masking input yet, so it echoes; don't put a real key in it.
-- **Platform split** — Unix sessions are real via creack/pty; Windows is a clean ConPTY stub behind the same interface, so developable there but tabs won't spawn until ConPTY is implemented.
-
-Verification, honestly: `go vet` clean, tests pass, and the full app **cross-compiles for linux/amd64, windows/amd64, and darwin/arm64** using the purego backend (`CGO_ENABLED=0 -tags purego` — the tag is required, cgo-off alone fails). The default cgo Linux build is blocked here by missing gtk4/webkitgtk packages, and the purego Linux binary starts but can't load GTK4 on this headless VM. `wails3 shot` timed out twice on downloads. **The GUI has never been seen running** — first run on VxAir is the real test for focus, typing, and resize behavior. ash isn't installed here either, so the shell-fallback path is code-only.
-
-Other gaps: no global keyboard-shortcut API found (buttons only for tab actions), fixed 8 tab slots.
-
-To see it: on VxAir, `xcode-select --install` once, then `cd ~/workspace/fluidui-ash-prototype && go run .` — full per-platform instructions are in the
-Assistant message: README
-Assistant message: My recommendation: worth pursuing for ash, gated on that VxAir run. The parts I feared — VT parsing, scrollback, mouse, paste, monospace metrics — are already built seriously; what remains is ordinary engineering. Pin v3.2.0 exactly; the API is experimental and churn is a real risk.
-You:
-Create a branch in the ash repository for this, and commit the code there. Update the release process in that branch to build all of the os related versions of the fluid app when supported.
-On it: creating a fluidui-terminal branch in Jonconradt/ash, committing the prototype there (placed per the repo's conventions, likely under cmd/), and extending the release process in that branch to build the FluidUI app for macOS, Linux, and Windows where supported — using the purego build that cross-compiles, without disturbing the existing CLI release artifacts. Branch and commit only, no merge, no PR.
-One known risk I'll report on either way: the GitHub App has previously been unable to write workflow files, so if the release workflow edit is rejected, everything else still lands and you'll get the exact workflow file to add from your machine.
-Dec 23 at 9:40 PM
-Staged and verified, but not yet committed — the GitHub access approval prompt timed out, so no branch was created and nothing was pushed to Jonconradt/ash.
-What's ready in ~/workspace/ash-fluidui-branch-staging/:
-The app as a nested module under cmd/ash-terminal/ (8 files), keeping Wails' dependency weight out of ash's main module
-A release workflow, .github/workflows/ash-terminal-release.yml, valid YAML, building the FluidUI app for all supported OS/arch combinations
-Verification from the staged layout: go vet clean, tests pass, and all six targets cross-compile with the exact workflow flags — darwin/arm64, darwin/amd64, linux/amd64, linux/arm64, windows/amd64, windows/arm64
-Once you approve the GitHub access prompt, the rest is mechanical: check the repo's existing release process and fold the workflow in if goreleaser or an existing workflow dictates, create the fluidui-terminal branch from main, and push. One caveat stands: the GitHub App may reject writing the workflow file itself, in which case that one file is yours to add and everything else lands. The GUI still hasn't been seen running — VxAir remains the first real test.
-You:
-Retry the GitHub push — I'll approve the access prompt
-Retrying now — watch for the GitHub access prompt and approve it. It'll check the repo's existing release setup first, create the fluidui-terminal branch from main, and push the staged app plus release workflow.
-Done, with the one blocked piece exactly as anticipated.
-Branch and commit: fluidui-terminal created in Jonconradt/ash from main, app committed as ad3759a and verified as branch head — all 8 files under cmd/ash-terminal/, nested module, Wails v3.2.0 pinned. No merge, no PR.
-Release process: your existing pipeline is release.yml on v* tags (macOS/Linux/FreeBSD packaging, SHA256SUMS + cosign + attestation, no goreleaser). The new workflow was adjusted to match it — same pinned action SHAs, versioned names ash-terminal-<version>-<os>-<arch> with .sha256 sidecars, and a wait loop so it attaches to the release after your publish job creates it rather than racing it. It builds all six supported targets (darwin/linux/windows × amd64/arm64, purego) and leaves the CLI pipeline untouched. One noted gap: the terminal binaries won't be covered by release.yml's SHA256SUMS/attestation.
-The blocked piece: the GitHub App can't write .github/workflows/* — same 403 as jobber. The app files pushed cleanly without it. You need to add one file to the branch yourself: .github/workflows/ash-terminal-release.yml, staged and final at . The branch commit message says this too. Until that lands, the branch has the app but no release builds.
-And the GUI still hasn't been seen running — after checking out the branch on VxAir, cd cmd/ash-terminal && go run . is the first real test.
-4:57 AM
-You:
-I don’t see the branch when I look at the repository under ~/go/src/ash where should I look for the files or what is the command to show it?
-It's a remote branch, so your local clone at ~/go/src/ash won't show it until you fetch:
-sh
-cd ~/go/src/ash
-git fetch origin
-git branch -r | grep fluidui
-git checkout fluidui-terminal
-After checkout, the app is at cmd/ash-terminal/ in that repo — main.go, session*.go, config.go, and its own go.mod (nested module, Wails v3.2.0 pinned). To run it on VxAir:
-sh
-cd ~/go/src/ash/cmd/ash-terminal
-go run .
-Two reminders from last night: the release workflow file isn't on the branch yet — the GitHub App can't write .github/workflows/*, so that one file (ash-terminal-release.yml, staged in my workspace) still needs you to add it. And this would be the GUI's first actual run, so focus/typing/resize behavior is unproven until you see it.
-ash-terminal-release.yml
 # Release builds for ash-terminal, the experimental FluidUI terminal in
 # cmd/ash-terminal (nested Go module; Wails v3.2.0 pinned there).
 #
@@ -211,9 +20,7 @@ ash-terminal-release.yml
 # Note: binaries attached here are not in release.yml's SHA256SUMS /
 # attestation (generated from its own dist/); each binary ships with a
 # .sha256 sidecar. Fold this matrix into release.yml if that changes.
-
 name: ash-terminal release
-
 on:
   push:
     tags:
@@ -224,10 +31,8 @@ on:
         description: "Existing release tag to attach binaries to (leave empty for a dry-run build only)"
         required: false
         type: string
-
 permissions:
   contents: write
-
 jobs:
   build:
     name: ash-terminal ${{ matrix.goos }}/${{ matrix.goarch }}
@@ -236,29 +41,26 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { goos: darwin, goarch: arm64 }
-          - { goos: darwin, goarch: amd64 }
-          - { goos: linux, goarch: amd64 }
-          - { goos: linux, goarch: arm64 }
-          - { goos: windows, goarch: amd64 }
-          - { goos: windows, goarch: arm64 }
+          - {goos: darwin, goarch: arm64}
+          - {goos: darwin, goarch: amd64}
+          - {goos: linux, goarch: amd64}
+          - {goos: linux, goarch: arm64}
+          - {goos: windows, goarch: amd64}
+          - {goos: windows, goarch: arm64}
     defaults:
       run:
         working-directory: cmd/ash-terminal
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version-file: cmd/ash-terminal/go.mod
           cache-dependency-path: cmd/ash-terminal/go.sum
-
       - name: Vet and test (host)
         if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
         run: |
           go vet -tags purego ./...
           go test -tags purego ./...
-
       - name: Build ash-terminal (${{ matrix.goos }}/${{ matrix.goarch }})
         env:
           GOOS: ${{ matrix.goos }}
@@ -274,7 +76,6 @@ jobs:
           sha256sum "$out" > "$out.sha256"
           ls -lh "$out"
           echo "ARTIFACT=$out" >> "$GITHUB_ENV"
-
       - name: Upload build artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -283,7 +84,6 @@ jobs:
             cmd/ash-terminal/${{ env.ARTIFACT }}
             cmd/ash-terminal/${{ env.ARTIFACT }}.sha256
           if-no-files-found: error
-
       - name: Attach to GitHub release
         if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
         env:
@@ -303,6 +103,3 @@ jobs:
             sleep 30
           done
           gh release upload "$TAG" "$ARTIFACT" "$ARTIFACT.sha256" --clobber --repo "$GITHUB_REPOSITORY"
-
-
-

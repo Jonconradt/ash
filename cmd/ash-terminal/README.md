@@ -2,12 +2,32 @@
 
 A tabbed terminal for **ash** built on Wails v3.2.0's experimental
 **FluidUI** toolkit (GPU-rendered, pure Go, no HTML/JS/web view).
-Each tab is a real PTY session running `ash` if it's on PATH, otherwise
-your login shell (invoke ash inside it — it's shell-integrated). A
-Settings panel edits ash configuration (provider, endpoint, model,
-API key placeholder, tab command) and persists it to
-`ash-terminal.json` beside the binary/checkout (override with
-`$ASH_TERMINAL_CONFIG`). It never touches your real ash config.
+New tabs run an interactive, non-login `$SHELL`, or `/bin/bash` if
+`SHELL` is unset. Bash reads `~/.bashrc`, so existing ash integration
+works as it does in any other interactive Bash session. Type `ash`
+commands in the shell; the terminal does not start ash directly for
+ordinary tabs. You can still set an explicit tab command in Settings.
+
+## Set up ash
+
+1. Install the ash CLI first. If your shell isn't already integrated,
+   select **Settings → Set up ash shell integration**. A dedicated tab
+   runs `ash install --shell <your-shell> --shell-integration` for
+   Bash, Zsh, or Fish. It can update your shell startup files and ask
+   the usual installer questions. Open a new shell tab after it finishes.
+2. **Save ash settings** edits provider, endpoint, and model in
+   `$XDG_CONFIG_HOME/ash/.ash_env` (default `~/.config/ash/.ash_env`)
+   and syncs the Fish companion file. Use a new integrated tab to pick
+   up the settings. Custom shell code in `.ash_env` must be edited
+   manually rather than through the GUI.
+3. Configure API keys separately. The GUI does not display or edit them.
+   If you change provider or endpoint, check that the existing key is
+   appropriate for the new service before opening another tab.
+
+**Save terminal settings** saves the command override to `ash-terminal.json`
+beside the binary/checkout (override with `$ASH_TERMINAL_CONFIG`).
+Old prototype provider/model/endpoint values are not migrated to ash's
+real configuration.
 
 ## The pleasant surprise
 
@@ -25,17 +45,13 @@ goroutine via `window.View.Update`, as the API requires.
 Tabs: up to 8 slots, create (`+ New tab`), close (`× Close`, kills the
 session), switch by clicking; tab titles follow OSC title changes.
 Window resize recomputes cols/rows and resizes terminal + PTY
-(SIGWINCH on Unix). Settings values are exported to new tabs as
-`ASH_PROVIDER` / `ASH_MODEL` / `ASH_ENDPOINT` (and `ASH_API_KEY` only
-if you replace the placeholder) — a prototype convention to map onto
-ash's real config surface.
+(SIGWINCH on Unix).
 
 Known gaps in this prototype (not necessarily FluidUI):
+
 - No keyboard shortcuts for tabs: I found no global shortcut/accelerator
   API in the public FluidUI surface, and the Terminal consumes keys.
   Buttons only, for now.
-- No password-masking modifier on `Input` in the fluent API, so the
-  API-key field echoes. Don't put a real key in it yet.
 - Fixed 8 tab slots (pre-mounted, visibility-toggled) instead of
   dynamic tree rebuild — simpler and robust, but a real app wants
   unbounded tabs.
@@ -50,33 +66,41 @@ Requires Go (built here with Go 1.27.5; module pins wails v3.2.0 and
 creack/pty v1.1.24).
 
 ### macOS (VxAir, Apple silicon)
+
 ```sh
 xcode-select --install   # Xcode Command Line Tools, once
 cd cmd/ash-terminal
 go run .                 # cgo build, the supported macOS path
 ```
+
 A Go-only build also cross-compiles:
 `GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -tags purego .`
 (verified to compile from Linux; not run on a Mac — see below).
 
 ### Linux
+
 The cgo path needs GTK4 + WebKitGTK 6.0 development packages
 (`gtk4`, `webkitgtk-6.0`, `libsoup-3.0` via pkg-config). The Go-only
 backend avoids the C toolchain at build time:
+
 ```sh
 CGO_ENABLED=0 go build -tags purego -o ash-terminal .
 ./ash-terminal
 ```
+
 Note: even the purego build loads GTK4 at runtime
 (`libgtk-4.so.1`) for the native window host, so a desktop Linux with
 GTK4 installed is still required to run.
 
 ### Windows (development)
+
 Per the v3.2 release notes, Windows needs nothing else — not even a C
 compiler:
+
 ```powershell
 go run .
 ```
+
 The UI and settings work; terminal tabs report the ConPTY stub until
 `session_windows.go` is implemented (e.g. with a ConPTY library
 behind the existing `session` interface). Cross-compiling the Windows
@@ -86,8 +110,9 @@ binary from Linux/macOS works:
 ## Verified vs not verified (Dec 23, 2026)
 
 Verified:
+
 - `go vet -tags purego ./...` clean; `go test -tags purego ./...`
-  passes (config round-trip + 0600 perms, command selection, env).
+  passed for the original prototype.
 - Full app cross-compiles for **linux/amd64, windows/amd64,
   darwin/arm64** with `CGO_ENABLED=0 -tags purego` (~48–51 MB
   binaries — FluidUI pulls in a lot).
@@ -96,6 +121,7 @@ Verified:
   load GTK4 (`libgtk-4.so.1` missing on this headless VM).
 
 Not verified:
+
 - **The GUI has never been seen running.** The build VM was headless and
   lacks GTK4; the default cgo build also fails here at pkg-config
   (gtk4/webkitgtk-6.0 not installed). `wails3 shot` headless rendering
@@ -105,9 +131,6 @@ Not verified:
   resize behavior, and whether `Into(&term)` mount timing behaves as
   the source suggests.
 - macOS and Windows runtime behavior (compile-only evidence).
-- ash itself: not installed here, so tabs ran the shell fallback path
-  in code only — actually, not even that, since the window never
-  opened. Session/PTY code is standard creack/pty but unexercised.
 
 ## API surprises vs the blog post
 
@@ -144,16 +167,16 @@ the cost of admission.
 
 Recommendation: **worth pursuing** as ash's desktop front end, gated on
 one thing — run it on VxAir and type in it. If focus, latency, and
-resize feel right, the remaining work (ConPTY, shortcuts, dynamic
-tabs, real ash config mapping) is ordinary engineering, not research.
-
+resize feel right, the remaining work (ConPTY, shortcuts, dynamic tabs)
+is ordinary engineering, not research.
 
 ## Placement in this repo
 
 `cmd/ash-terminal` is a **nested Go module**
 (`github.com/Jonconradt/ash/cmd/ash-terminal`) so Wails/FluidUI's large
-dependency tree stays out of the ash CLI's `go.mod`/`go.sum`; the CLI
-build and release are unaffected. Release builds are defined in
+dependency tree stays out of the ash CLI's `go.mod`/`go.sum`. The terminal
+uses the local checkout's shared ash environment and workspace packages.
+Release builds are defined in
 `.github/workflows/ash-terminal-release.yml`, which builds the
 purego variant (`CGO_ENABLED=0 -tags purego`) for macOS arm64/amd64,
 Linux amd64/arm64, and Windows amd64/arm64 and attaches the binaries

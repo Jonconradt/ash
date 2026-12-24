@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/Jonconradt/ash/internal/ashenv"
 )
 
 func TestParseInstallArgs(t *testing.T) {
@@ -67,7 +69,7 @@ func TestBuildFishEnvironmentFile(t *testing.T) {
 		"",
 	}, "\n")
 
-	got := string(buildFishEnvironmentFile(content))
+	got := string(ashenv.RenderFish(content))
 	for _, want := range []string{
 		"# managed by ash install",
 		"if not set -q ASH_SESSION_ID",

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Jonconradt/ash/internal/ashenv"
 )
 
 func TestBuildScheduledInvocationScript(t *testing.T) {
@@ -60,7 +62,7 @@ func TestBuildScheduledInvocationScript(t *testing.T) {
 }
 
 func TestBuildManagedAshEnvIncludesSessionIDLine(t *testing.T) {
-	got := buildManagedAshEnv(map[string]string{
+	got := ashenv.Render(map[string]string{
 		"ASH_AI_ENDPOINT": "http://localhost:11434",
 		"ASH_AI_MODEL":    "llama3.1",
 	})
