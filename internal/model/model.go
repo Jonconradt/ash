@@ -17,6 +17,17 @@ type Message struct {
 	// Reasoning holds thinking output some servers return alongside an empty
 	// Content; it is never sent back to a provider or shown as the reply.
 	Reasoning string `json:"-"`
+	// ReasoningSignature preserves provider-signed thinking for round-trip continuity.
+	ReasoningSignature string `json:"-"`
+	// ReasoningBlocks preserves provider thinking/redacted blocks in response order.
+	ReasoningBlocks []ReasoningBlock `json:"-"`
+}
+
+type ReasoningBlock struct {
+	Type      string
+	Text      string
+	Signature string
+	Data      string
 }
 
 // Attachment is a binary file (image or document) attached to a message, either

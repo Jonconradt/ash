@@ -32,6 +32,7 @@ type toolDefinition = model.ToolDefinition
 type toolFunctionDefinition = model.ToolFunctionDefinition
 type toolCall = model.ToolCall
 type toolFunctionCall = model.ToolFunctionCall
+type reasoningBlock = model.ReasoningBlock
 
 type chatStatusError struct {
 	StatusCode int

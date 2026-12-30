@@ -4,6 +4,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"net"
@@ -11,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	anthropic "github.com/anthropics/anthropic-sdk-go"
 )
 
 func TestAlwaysUseOpenAIAPIForOllama(t *testing.T) {
@@ -36,6 +39,135 @@ func TestAlwaysUseOpenAIAPIForOllama(t *testing.T) {
 				t.Fatalf("alwaysUseOpenAIAPIForOllama() with %s=%q = %v, want %v", ashEnvAlwaysOpenAIAPI, tt.env, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestParseAIEffort(t *testing.T) {
+	tests := []struct {
+		raw  string
+		want string
+	}{
+		{raw: "", want: ""},
+		{raw: "LOW", want: "low"},
+		{raw: "medium", want: "medium"},
+		{raw: "high", want: "high"},
+		{raw: "xhigh", want: "xhigh"},
+		{raw: "max", want: "max"},
+	}
+	for _, tt := range tests {
+		got, err := parseAIEffort(tt.raw)
+		if err != nil {
+			t.Fatalf("parseAIEffort(%q) error: %v", tt.raw, err)
+		}
+		if got != tt.want {
+			t.Fatalf("parseAIEffort(%q) = %q, want %q", tt.raw, got, tt.want)
+		}
+	}
+	if _, err := parseAIEffort("minimal"); err == nil {
+		t.Fatal("parseAIEffort accepted unsupported effort minimal")
+	}
+}
+
+func TestAnthropicEffortPayload(t *testing.T) {
+	params := anthropic.MessageNewParams{Model: anthropic.Model("claude-sonnet-4-5"), MaxTokens: 2048}
+	applyAnthropicEffort(context.Background(), &params, aiConfig{Model: "claude-sonnet-4-5", Effort: "high"})
+	if params.Thinking.OfAdaptive != nil || params.OutputConfig.Effort != "" || params.MaxTokens != 2048 {
+		t.Fatalf("unsupported Anthropic model changed payload: %+v", params)
+	}
+
+	params = anthropic.MessageNewParams{Model: anthropic.Model("claude-sonnet-4-6"), MaxTokens: 2048}
+	applyAnthropicEffort(context.Background(), &params, aiConfig{Model: "claude-sonnet-4-6", Effort: "high"})
+	if params.Thinking.OfAdaptive == nil {
+		t.Fatal("supported Anthropic model missing adaptive thinking")
+	}
+	if params.OutputConfig.Effort != anthropic.OutputConfigEffortHigh {
+		t.Fatalf("Anthropic effort = %q, want high", params.OutputConfig.Effort)
+	}
+	if params.MaxTokens != 8192 {
+		t.Fatalf("Anthropic max_tokens = %d, want 8192", params.MaxTokens)
+	}
+
+	params = anthropic.MessageNewParams{Model: anthropic.Model("claude-sonnet-4-6"), MaxTokens: 2048}
+	applyAnthropicEffort(context.Background(), &params, aiConfig{Model: "claude-sonnet-4-6"})
+	if params.Thinking.OfAdaptive != nil || params.OutputConfig.Effort != "" || params.MaxTokens != 2048 {
+		t.Fatalf("unset Anthropic effort changed payload: %+v", params)
+	}
+}
+
+func TestAnthropicUnsupportedEffortWarns(t *testing.T) {
+	origWriter := debugWriter
+	origJSON := debugJSONLogging
+	t.Cleanup(func() {
+		debugWriter = origWriter
+		debugJSONLogging = origJSON
+	})
+	var buf bytes.Buffer
+	debugWriter = &buf
+	debugJSONLogging = true
+	t.Setenv("ASH_VERBOSE", "1")
+	configureDebugLogging()
+
+	params := anthropic.MessageNewParams{Model: anthropic.Model("claude-3-5-sonnet"), MaxTokens: 2048}
+	applyAnthropicEffort(context.Background(), &params, aiConfig{
+		Model: "claude-3-5-sonnet", Effort: "high",
+	})
+	if strings.Contains(buf.String(), "AI effort setting unsupported") == false {
+		t.Fatalf("unsupported Anthropic effort did not emit warning: %q", buf.String())
+	}
+	if params.Thinking.OfAdaptive != nil || params.OutputConfig.Effort != "" || params.MaxTokens != 2048 {
+		t.Fatalf("unsupported Anthropic effort changed payload: %+v", params)
+	}
+}
+
+func TestParseAnthropicMultipleAndRedactedThinking(t *testing.T) {
+	resp := &anthropic.Message{Content: []anthropic.ContentBlockUnion{
+		{Type: "thinking", Thinking: " first exact ", Signature: "sig-1"},
+		{Type: "redacted_thinking", Data: "opaque-exact"},
+		{Type: "thinking", Thinking: "\nsecond exact\n", Signature: "sig-2"},
+	}}
+	got := parseAnthropicMessage(resp).Message
+	if got.Reasoning != " first exact \n\nsecond exact\n" {
+		t.Fatalf("Anthropic reasoning aggregate = %q", got.Reasoning)
+	}
+	if len(got.ReasoningBlocks) != 3 {
+		t.Fatalf("Anthropic reasoning blocks = %d, want 3", len(got.ReasoningBlocks))
+	}
+	if got.ReasoningBlocks[0].Text != " first exact " ||
+		got.ReasoningBlocks[0].Signature != "sig-1" ||
+		got.ReasoningBlocks[1].Data != "opaque-exact" ||
+		got.ReasoningBlocks[2].Text != "\nsecond exact\n" ||
+		got.ReasoningBlocks[2].Signature != "sig-2" {
+		t.Fatalf("Anthropic reasoning blocks not preserved: %+v", got.ReasoningBlocks)
+	}
+}
+
+func TestAnthropicSignedThinkingRoundTrip(t *testing.T) {
+	_, messages := buildAnthropicMessages([]message{{
+		Role:    "assistant",
+		Content: "answer",
+		ReasoningBlocks: []reasoningBlock{
+			{Type: "thinking", Text: " exact thinking \n", Signature: "signed-thinking"},
+			{Type: "redacted_thinking", Data: "opaque-data"},
+		},
+		ToolCalls: []toolCall{{
+			ID:       "tool-1",
+			Function: toolFunctionCall{Name: "lookup", Arguments: map[string]any{"q": "x"}},
+		}},
+	}}, false)
+	if len(messages) != 1 || len(messages[0].Content) != 4 {
+		t.Fatalf("unexpected Anthropic thinking message: %+v", messages)
+	}
+	if messages[0].Content[0].OfThinking == nil ||
+		messages[0].Content[0].OfThinking.Thinking != " exact thinking \n" ||
+		messages[0].Content[0].OfThinking.Signature != "signed-thinking" {
+		t.Fatal("Anthropic signed thinking was modified or not emitted before tool use")
+	}
+	if messages[0].Content[1].OfRedactedThinking == nil ||
+		messages[0].Content[1].OfRedactedThinking.Data != "opaque-data" {
+		t.Fatal("Anthropic redacted thinking was modified or omitted")
+	}
+	if messages[0].Content[3].OfToolUse == nil {
+		t.Fatal("Anthropic tool use block missing after thinking")
 	}
 }
 
@@ -71,6 +203,7 @@ func TestValidateRuntimeSettingsRejectsMalformedValues(t *testing.T) {
 		value string
 	}{
 		{name: aiEnvCache, value: "maybe"},
+		{name: aiEnvEffort, value: "minimal"},
 		{name: ashEnvAlwaysOpenAIAPI, value: "maybe"},
 		{name: "ASH_STREAM", value: "maybe"},
 		{name: "ASH_HISTORY_MAX", value: "0"},
@@ -89,6 +222,7 @@ func TestValidateRuntimeSettingsRejectsMalformedValues(t *testing.T) {
 	}
 	settingNames := []string{
 		aiEnvCache, ashEnvAlwaysOpenAIAPI, "ASH_STREAM",
+		aiEnvEffort,
 		"ASH_HISTORY_MAX", "ASH_RETRY_MAX_ATTEMPTS",
 		"ASH_RETRY_BASE_DELAY", "ASH_RETRY_MAX_DELAY", "ASH_AI_TIMEOUT",
 		"ASH_TOOL_TIMEOUT", "ASH_TOOL_OUTPUT_MAX", "ASH_MAX_TOOL_ITERS",
@@ -112,6 +246,7 @@ func TestValidateRuntimeSettingsRejectsMalformedValues(t *testing.T) {
 func TestValidateRuntimeSettingsAcceptsDocumentedValues(t *testing.T) {
 	settings := map[string]string{
 		aiEnvCache:               "disabled",
+		aiEnvEffort:              "xhigh",
 		ashEnvAlwaysOpenAIAPI:    "on",
 		"ASH_STREAM":             "0",
 		"ASH_HISTORY_MAX":        "1",
