@@ -268,6 +268,8 @@ rm ./ash-install.sh</code></pre>
         </section>
         <section id="updates">
           <h2>Updates and the three channels</h2>
+          <h3>Which channel should I use?</h3>
+          <p>Choose Release for ordinary use, Beta to test prereleases, or Nightly for recent changes with the greatest risk of regressions.</p>
           <ul>
             <li><strong>Release (recommended):</strong> stable published versions such as <code>vX.Y.Z</code>; repository configuration calls this <code>stable</code>.</li>
             <li><strong>Beta:</strong> prerelease testing, tagged <code>vX.Y.Z-beta.N</code>; expect changes and regressions.</li>
@@ -275,6 +277,12 @@ rm ./ash-install.sh</code></pre>
           </ul>
           <p>A published release updates the corresponding Homebrew formula or signed Linux repository. You receive it when you run the owning manager's upgrade command (or your own OS update policy does). Publication, repository updates, and website deployment can lag one another; check availability before changing channels. ash does not silently install background binary updates.</p>
           <p>Interactive Bash, zsh, and Fish integrations check whether their running broker matches the installed <code>ash-broker</code> binary. When they differ, the next broker check hot-restarts that shell's broker from the updated executable. The check is quiet and fail-open; if a broker cannot be restarted, Ash continues using the existing broker until it is restarted normally or the shell is reopened.</p>
+          <h3>Before switching</h3>
+          <ol>
+            <li>Identify the active installation and its owner with <code>command -v ash</code> and the <a href="#remove-packages">removal guidance</a>.</li>
+            <li>Back up your configuration and check that the target channel is published for your installation method.</li>
+            <li>Keep only one ash channel source enabled. Follow the existing <a href="#update-homebrew">Homebrew</a>, <a href="#update-apt">APT</a>, <a href="#update-dnf">DNF</a>, or <a href="#update-pacman">Pacman</a> procedure below; for other methods see <a href="#update-local">user-local updates</a> and the subscription table.</li>
+          </ol>
           <div class="table-scroll" role="region" aria-label="Update channel subscriptions" tabindex="0">
             <table>
               <caption>Subscribe using the installation method you own</caption>
@@ -289,7 +297,7 @@ rm ./ash-install.sh</code></pre>
               </tbody>
             </table>
           </div>
-          <h3>Homebrew: install or switch formulas</h3>
+          <h3 id="update-homebrew">Homebrew: install or switch formulas</h3>
           <p>For a fresh Beta/Nightly installation, use the corresponding full formula name above in <code>brew install</code>. When switching, first uninstall the currently installed formula: all three provide the same binaries. Example, Release to Beta:</p>
           <pre><code>brew uninstall ash
 brew install Jonconradt/ash/ash-beta
@@ -297,21 +305,34 @@ brew update
 brew upgrade ash-beta</code></pre>
           <p>Use <code>ash-nightly</code> for Nightly or <code>ash</code> for Release in the install/upgrade commands. Uninstall the old channel's actual formula, not always <code>ash</code>. User settings are retained; open a new shell after switching.</p>
           <h3>Linux: select one repository channel</h3>
-          <p><strong>APT:</strong> use the <a href="#apt-installation">APT setup</a> with exactly one distribution from the table. To switch an existing install, edit <code>/etc/apt/sources.list.d/versionx.list</code>, replacing <code>stable</code> with <code>beta</code> or <code>nightly</code> (or back to <code>stable</code>), then:</p>
+          <p id="update-apt"><strong>APT:</strong> use the <a href="#apt-installation">APT setup</a> with exactly one distribution from the table. To switch an existing install, edit <code>/etc/apt/sources.list.d/versionx.list</code>, replacing <code>stable</code> with <code>beta</code> or <code>nightly</code> (or back to <code>stable</code>), then:</p>
           <pre><code>sudo apt update
 sudo apt install --allow-downgrades ash</code></pre>
-          <p><strong>DNF:</strong> use the <a href="#dnf-installation">DNF setup</a> with the selected baseurl. For an existing install, replace <code>baseurl</code> in <code>/etc/yum.repos.d/versionx.repo</code>, keeping its signature settings, then:</p>
+          <p id="update-dnf"><strong>DNF:</strong> use the <a href="#dnf-installation">DNF setup</a> with the selected baseurl. For an existing install, replace <code>baseurl</code> in <code>/etc/yum.repos.d/versionx.repo</code>, keeping its signature settings, then:</p>
           <pre><code>sudo dnf --refresh distro-sync ash</code></pre>
-          <p><strong>Pacman:</strong> use the <a href="#pacman-installation">Pacman setup</a> with the selected Server URL. Keep the section name <code>[versionx]</code>: every channel publishes a database named <code>versionx.db</code>. Change the Server in that one section rather than adding a differently named database. To switch, including a downgrade:</p>
+          <p id="update-pacman"><strong>Pacman:</strong> use the <a href="#pacman-installation">Pacman setup</a> with the selected Server URL. Keep the section name <code>[versionx]</code>: every channel publishes a database named <code>versionx.db</code>. Change the Server in that one section rather than adding a differently named database. To switch, including a downgrade:</p>
           <pre><code>sudo pacman -Syuu ash</code></pre>
           <p>Review the proposed transaction: returning to Release may downgrade ash, and Pacman's double <code>u</code> can downgrade other packages too. Back up configuration before switching. Afterwards use normal APT/DNF/Pacman upgrade commands from the OS sections; do not leave several ash channel sources enabled.</p>
-          <h3>User-local Release updates</h3>
+          <h3 id="update-local">User-local Release updates</h3>
           <pre><code>ash update</code></pre>
           <p>This verifies and installs a stable release only when the active ash executable is under <code>~/.local/bin</code>. It also updates bundled assets/plugins, with choices for customized files. <code>ash update --version vX.Y.Z</code> selects a stable tag, not a channel; it is not a downgrade command. There is no <code>--channel</code> option. Package-manager installs, macOS .pkg installs, and custom script destinations must use their owning manager/installer instead. FreeBSD Beta/Nightly use manual verified archives, not a self-updater subscription. Open a new shell after updating.</p>
         </section>
         <section id="uninstall">
           <h2>Uninstall without removing unrelated files</h2>
-          <h3>1. Disable shell integration first</h3>
+          <p>Choose what to remove: <a href="#remove-integration">disable shell integration</a> before removing executables; then use the <a href="#remove-packages">owning package manager</a> or the <a href="#manual-macos">macOS .pkg</a> or <a href="#manual-linux">manual archive</a> procedure. <a href="#erase-data">Erasing user data</a> is a separate, optional decision.</p>
+          <p>Use <code>command -v ash</code> and <code>command -v ash-broker</code> to locate the active executables. Check their ownership as described below: package-managed files must be removed by their manager, not manually, so its inventory remains consistent.</p>
+          <div class="table-scroll" role="region" aria-label="Uninstall choices and data preservation" tabindex="0">
+            <table>
+              <caption>What each separate operation removes and preserves</caption>
+              <thead><tr><th scope="col">Operation</th><th scope="col">Removes</th><th scope="col">Preserves</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Disable integration</th><td>The ash-managed shell startup block; remove any manually added ash environment lines separately.</td><td>Executables, package-owned files, per-user configuration files, tools/plugins, and history.</td></tr>
+                <tr><th scope="row">Remove installation</th><td>Executables and other files owned by the selected package or manual installation, as described below. Package removal includes its bundled plugins.</td><td>Per-user settings/tokens, custom tools/plugins, and history; shell integration requires the separate step above.</td></tr>
+                <tr><th scope="row">Optionally erase user data</th><td>Data in the ash subdirectories you choose to delete, potentially including local provider settings/tokens, custom tools/plugins, and conversation history.</td><td>Package-owned files; credentials outside those directories, including environment settings and OS credential-manager entries, may remain.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <h3 id="remove-integration">1. Disable shell integration first</h3>
           <p>Before removing binaries, run the command for each shell where you enabled integration:</p>
           <p><strong>Bash</strong></p>
           <pre><code>ash install --shell bash --disable-shell-integration</code></pre>
@@ -320,7 +341,7 @@ sudo apt install --allow-downgrades ash</code></pre>
           <p><strong>Fish</strong></p>
           <pre><code>ash install --shell fish --disable-shell-integration</code></pre>
           <p>If ash is already missing, edit the relevant startup file from <a href="#initialize">initialization</a> and remove only the block between <code># &gt;&gt;&gt; ash install &gt;&gt;&gt;</code> and <code># &lt;&lt;&lt; ash install &lt;&lt;&lt;</code>. Remove any ash-specific PATH/environment lines you added manually, not unrelated shell configuration. Close ash-enabled shells afterward so their shell-owned brokers exit.</p>
-          <h3>2. Let the owning package manager remove its files</h3>
+          <h3 id="remove-packages">2. Let the owning package manager remove its files</h3>
           <p><strong>Homebrew (Release)</strong></p>
           <pre><code>brew uninstall ash</code></pre>
           <p><strong>APT</strong></p>
@@ -343,7 +364,7 @@ pkgutil --files dev.ash.cli</code></pre>
           <p>Locate the active copy with <code>command -v ash</code> and <code>command -v ash-broker</code>. For the default script installation, after disabling hooks, remove those two specific files:</p>
           <pre><code>rm "$HOME/.local/bin/ash" "$HOME/.local/bin/ash-broker"</code></pre>
           <p>For <code>ASH_INSTALL_DIR</code> or a manually extracted archive, remove only the actual installed ash/broker paths. Remove archive plugins/man pages/notices you installed using your original file inventory; script plugins are in the ash user-data directory. If files are under <code>/usr/bin</code>, check ownership first with <code>dpkg -S /usr/bin/ash</code>, <code>rpm -qf /usr/bin/ash</code>, or <code>pacman -Qo /usr/bin/ash</code> as appropriate. A package-owned copy must be removed through that manager, even if installed from a standalone download.</p>
-          <h3>4. Optional: erase local settings, tools, and history</h3>
+          <h3 id="erase-data">4. Optional: erase local settings, tools, and history</h3>
           <div class="guide-note guide-warning"><p><strong>Back up anything you want to keep.</strong> This separate step can erase provider settings/tokens, custom tools/plugins, conversation history, and scratch files. Uninstalling binaries does not imply consent to erase them.</p></div>
           <ul>
             <li>Configuration: <code>$XDG_CONFIG_HOME/ash</code>, default <code>~/.config/ash</code>.</li>
@@ -356,14 +377,22 @@ pkgutil --files dev.ash.cli</code></pre>
         </section>
         <section id="troubleshooting">
           <h2>Quick troubleshooting</h2>
+          <p>Start in the affected shell with these checks:</p>
+          <pre><code>command -v ash
+command -v ash-broker
+ash version</code></pre>
+          <p>The first two show the executable paths selected by that shell, if found; the last reports the selected ash version. Compare the paths with your intended installation. A different earlier PATH entry, such as an old user-local copy, can shadow a package.</p>
           <dl>
             <dt>Command not found or wrong version</dt><dd>Check PATH and <code>command -v ash</code>/<code>command -v ash-broker</code>. An old <code>~/.local/bin</code> copy can shadow a package. Use one owner/channel at a time and open a new shell.</dd>
+            <dt>Broker missing or fails to start</dt><dd>Check both executable paths above. If the broker is missing or comes from an unintended installation, use the matching <a href="#macos">macOS</a>, <a href="#linux">Linux</a>, or <a href="#freebsd">FreeBSD</a> installation procedure, then open a new shell.</dd>
+            <dt>Shell integration does not load</dt><dd>Check the active executables and the startup file for your shell. Follow <a href="#initialize">per-user initialization</a>, then open a new shell.</dd>
             <dt>Provider menu did not appear</dt><dd>Run <code>ash install</code> from an interactive terminal. Existing valid settings are preserved; use <a href="#cloud">manual configuration</a> to switch providers. Without integration, ensure settings are exported into the CLI's environment.</dd>
             <dt>No model or connection refused</dt><dd>For Ollama, confirm its server is running and <code>ollama list</code> includes your chosen model. For cloud services, check endpoint, model eligibility, HTTPS, token, and account quota; never share token-bearing logs.</dd>
+            <dt>Authentication, model, or first-prompt timeout</dt><dd>Check the provider endpoint, exported settings, account quota, and that the selected model supports tool calling. For local Ollama, check that its server is running and the model appears in <code>ollama list</code>. Review <a href="#cloud">provider configuration</a> or <a href="#ollama">Ollama setup</a> and retry without sharing secrets.</dd>
             <dt>Repository or channel unavailable</dt><dd>Check architecture and the published release/repository. Publication can lag; do not disable signature verification to work around an unavailable repository.</dd>
             <dt>Python tool setup failed</dt><dd>Install Python with venv/ensurepip and allow dependency downloads, then rerun <code>ash install</code>. Basic ash remains usable without these tools.</dd>
           </dl>
-          <p>Need more detail? See <a href="docs.html">the command reference</a>, <a href="faq.html">FAQ</a>, or <a href="https://github.com/Jonconradt/ash/issues">report an issue</a> without credentials.</p>
+          <p>Capture the relevant error output locally, then review and redact tokens, API keys, private prompts, and sensitive tool output before sharing. Never publish token-bearing logs. When <a href="https://github.com/Jonconradt/ash/issues">reporting an issue</a>, include the redacted error, operating system and architecture, installation method and channel, ash version, and steps to reproduce without private data. See also <a href="docs.html">the command reference</a> and <a href="faq.html">FAQ</a>.</p>
         </section>
       </article>
     </div>
