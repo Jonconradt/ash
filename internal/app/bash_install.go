@@ -52,6 +52,24 @@ _ash_config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/ash"
 _ash_state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/ash"
 [[ -f "$_ash_config_dir/.ash_env" ]] && . "$_ash_config_dir/.ash_env"
 
+_ash_run() {
+	sh -c '
+		trap '\''if command -v pkcheck >/dev/null 2>&1; then command pkcheck --revoke-temp; fi'\'' EXIT
+		trap '\''exit 129'\'' HUP
+		trap '\''exit 130'\'' INT
+		trap '\''exit 143'\'' TERM
+		if command -v sudo >/dev/null 2>&1; then
+			command sudo -k || exit $?
+		fi
+		if command -v pkcheck >/dev/null 2>&1; then
+			command pkcheck --revoke-temp || exit $?
+		elif command -v run0 >/dev/null 2>&1; then
+			exit 1
+		fi
+		command ash "$@"
+	' sh "$@"
+}
+
 _ash_prompt_processing_enabled() {
 	local snooze_file="$_ash_state_dir/.ash_snooze_until"
 	local expires_at now
@@ -85,7 +103,7 @@ _ash_prompt_processing_enabled() {
 		fi
 		_ash_ensure_broker >/dev/null 2>&1
 		[[ -n "${ASH_BROKER_LEASE:-}" ]] && touch "$ASH_BROKER_LEASE"
-		command ash -- "$@"
+		_ash_run -- "$@"
 		return $?
 	fi
 	if declare -F _ash_original_command_not_found_handle >/dev/null 2>&1; then
@@ -104,7 +122,7 @@ ash() {
 		_ash_ensure_broker >/dev/null 2>&1
 		[[ -n "${ASH_BROKER_LEASE:-}" ]] && touch "$ASH_BROKER_LEASE"
 	fi
-	command ash "$@"
+	_ash_run "$@"
 }
 
 _ash_should_route() {

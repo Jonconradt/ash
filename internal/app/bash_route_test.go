@@ -138,7 +138,7 @@ func TestBashAssetDelegatesRoutingPolicyToGo(t *testing.T) {
 	if strings.Contains(asset, "command ash route --check") {
 		t.Error("bash asset must not launch a separate routing process")
 	}
-	if !strings.Contains(asset, "command ash --internal-route-prompt") {
+	if !strings.Contains(asset, "_ash_run --internal-route-prompt") {
 		t.Error("bash asset must combine routing and prompt execution")
 	}
 
@@ -194,7 +194,7 @@ func TestBashRoutingUsesOneAshProcess(t *testing.T) {
 			hookStart := strings.Index(asset, "command_not_found_handle() {")
 			hookEnd := strings.Index(asset[hookStart:], "\nash() {")
 			script := asset[hookStart:hookStart+hookEnd] + "\n" + asset[start:] +
-				"\n_ash_prompt_processing_enabled() { return 0; }\n_ash_ensure_broker() { return 0; }\n" + tc.command + "\n"
+				"\n_ash_prompt_processing_enabled() { return 0; }\n_ash_ensure_broker() { return 0; }\n_ash_run() { command ash \"$@\"; }\n" + tc.command + "\n"
 			callsPath := filepath.Join(dir, "calls")
 			cmd := exec.CommandContext(context.Background(), bashPath, "--noprofile", "--norc", "-ec", script)
 			cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"), "ASH_TEST_CALLS="+callsPath, "ASH_TEST_EXIT="+tc.ashExit)
