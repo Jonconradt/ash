@@ -5,9 +5,97 @@ package app
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
+	"unicode"
 )
+
+func TestUnixRejectionDetails(t *testing.T) {
+	shim := localToolShim{allowlist: map[string]struct{}{"echo": {}, "grep": {}}}
+	tests := []struct {
+		name string
+		tool string
+		args map[string]any
+		want string
+	}{
+		{"command allowlist", "run_unix_command", map[string]any{"command": "forbidden"}, `command is not allowlisted: "forbidden"`},
+		{"command control pattern", "run_unix_command", map[string]any{"command": "echo", "args": []any{"bad;value"}}, `argument contains blocked shell control pattern: "bad;value"`},
+		{"command dotfile", "run_unix_command", map[string]any{"command": "echo", "args": []any{"dir/.hidden"}}, `argument references a hidden dotfile: "dir/.hidden"`},
+		{"pipeline allowlist", "run_unix_pipeline", map[string]any{"pipeline": "echo ok | forbidden"}, `command is not allowlisted: "forbidden"`},
+		{"pipeline control pattern", "run_unix_pipeline", map[string]any{"pipeline": "echo ok | grep bad;value"}, `argument contains blocked shell control pattern: "bad;value"`},
+		{"pipeline dotfile", "run_unix_pipeline", map[string]any{"pipeline": "echo ok | grep dir/.hidden"}, `argument references a hidden dotfile: "dir/.hidden"`},
+		{"command control characters", "run_unix_command", map[string]any{"command": "echo", "args": []any{"bad\n\x00\u0085value"}}, `argument contains blocked shell control pattern: "badvalue"`},
+		{"pipeline control characters", "run_unix_pipeline", map[string]any{"pipeline": "echo ok | grep bad;\x00value"}, `argument contains blocked shell control pattern: "bad;value"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var result toolCommandResult
+			if tt.tool == "run_unix_command" {
+				result = shim.callUnixCommand(context.Background(), tt.args)
+			} else {
+				result = shim.callUnixPipeline(context.Background(), tt.args)
+			}
+			if result.OK || result.Error != tt.want {
+				t.Fatalf("got OK=%v error=%q, want %q", result.OK, result.Error, tt.want)
+			}
+		})
+	}
+}
+
+func TestUnixRejectionDetailsBounded(t *testing.T) {
+	shim := localToolShim{allowlist: map[string]struct{}{"echo": {}, "grep": {}}}
+	longArg := strings.Repeat("界", 200) + ";"
+	for _, tt := range []struct {
+		name string
+		call func() toolCommandResult
+	}{
+		{"command", func() toolCommandResult {
+			return shim.callUnixCommand(context.Background(), map[string]any{"command": "echo", "args": []any{longArg}})
+		}},
+		{"pipeline", func() toolCommandResult {
+			return shim.callUnixPipeline(context.Background(), map[string]any{"pipeline": "echo ok | grep " + longArg})
+		}},
+		{"command name", func() toolCommandResult {
+			return shim.callUnixCommand(context.Background(), map[string]any{"command": strings.Repeat("x", 1000)})
+		}},
+		{"pipeline command name", func() toolCommandResult {
+			return shim.callUnixPipeline(context.Background(), map[string]any{"pipeline": "echo ok | " + strings.Repeat("x", 1000)})
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			result := tt.call()
+			if result.OK || len(result.Error) > 256 || !strings.Contains(result.Error, "...") {
+				t.Fatalf("expected bounded, truncated rejection, got %q", result.Error)
+			}
+			if strings.ContainsFunc(result.Error, unicode.IsControl) {
+				t.Fatalf("error contains control characters: %q", result.Error)
+			}
+		})
+	}
+}
+
+func TestFindPrintfPipelineReachesRunner(t *testing.T) {
+	original := toolPipelineRunner
+	t.Cleanup(func() { toolPipelineRunner = original })
+	var got [][]string
+	toolPipelineRunner = func(_ context.Context, commands [][]string, display string, _ time.Duration, _ int) toolCommandResult {
+		got = commands
+		return toolCommandResult{OK: true, Command: display}
+	}
+	shim := localToolShim{allowlist: map[string]struct{}{"find": {}, "sort": {}, "head": {}}}
+	pipeline := `find . -maxdepth 1 -type f -printf '%T@ %p\n' | sort -k1,1nr | head -n5`
+	result := shim.callUnixPipeline(context.Background(), map[string]any{"pipeline": pipeline})
+	want := [][]string{
+		{"find", ".", "-maxdepth", "1", "-type", "f", "-printf", "'%T@", `%p\n'`},
+		{"sort", "-k1,1nr"},
+		{"head", "-n5"},
+	}
+	if !result.OK || !reflect.DeepEqual(got, want) {
+		t.Fatalf("result=%+v commands=%q, want commands=%q", result, got, want)
+	}
+}
 
 func TestCallUnixCommandAdversarialArguments(t *testing.T) {
 	shim := localToolShim{

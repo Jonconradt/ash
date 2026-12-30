@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -490,6 +491,21 @@ func (s localToolShim) callSubAgent(ctx context.Context, args map[string]any) to
 	return result
 }
 
+func rejectedValue(value string) string {
+	const maxBytes = 128
+	var result strings.Builder
+	for _, r := range value {
+		if unicode.IsControl(r) {
+			continue
+		}
+		if result.Len()+utf8.RuneLen(r) > maxBytes {
+			return result.String() + "..."
+		}
+		result.WriteRune(r)
+	}
+	return result.String()
+}
+
 // callUnixPipeline executes a validated pipeline without invoking a shell.
 func (s localToolShim) callUnixPipeline(ctx context.Context, args map[string]any) toolCommandResult {
 	if isChildAgent() && pipelineContainsAsh(args) {
@@ -516,14 +532,14 @@ func (s localToolShim) callUnixPipeline(ctx context.Context, args map[string]any
 			return toolCommandResult{OK: false, Command: pipeline, Error: "pipeline command must be a bare executable name", EID: "o3UdEAP7"}
 		}
 		if _, allowed := s.allowlist[commandName]; !allowed {
-			return toolCommandResult{OK: false, Command: commandName, Error: "command is not allowlisted", EID: "ABLaPipP"}
+			return toolCommandResult{OK: false, Command: commandName, Error: fmt.Sprintf("command is not allowlisted: %q", rejectedValue(commandName)), EID: "ABLaPipP"}
 		}
 		for _, arg := range fields[1:] {
 			if isBlockedArgument(arg) {
-				return toolCommandResult{OK: false, Command: pipeline, Error: "argument contains blocked shell control pattern", EID: "nnbIek1C"}
+				return toolCommandResult{OK: false, Command: pipeline, Error: fmt.Sprintf("argument contains blocked shell control pattern: %q", rejectedValue(arg)), EID: "nnbIek1C"}
 			}
 			if isBlockedDotfileArgument(arg) {
-				return toolCommandResult{OK: false, Command: pipeline, Error: "argument references a hidden dotfile", EID: "Dz9QaLm2"}
+				return toolCommandResult{OK: false, Command: pipeline, Error: fmt.Sprintf("argument references a hidden dotfile: %q", rejectedValue(arg)), EID: "Dz9QaLm2"}
 			}
 		}
 		invocation, isManagedPython := managedPythonInvocation(commandName, fields[1:])
@@ -564,7 +580,7 @@ func (s localToolShim) callUnixCommand(ctx context.Context, args map[string]any)
 	}
 
 	if _, allowed := s.allowlist[commandName]; !allowed {
-		return toolCommandResult{OK: false, Command: commandName, Error: "command is not allowlisted", EID: "ABLaPipP"}
+		return toolCommandResult{OK: false, Command: commandName, Error: fmt.Sprintf("command is not allowlisted: %q", rejectedValue(commandName)), EID: "ABLaPipP"}
 	}
 
 	argv, err := toCommandArgSlice(args["args"])
@@ -575,10 +591,10 @@ func (s localToolShim) callUnixCommand(ctx context.Context, args map[string]any)
 
 	for _, arg := range argv {
 		if isBlockedArgument(arg) {
-			return toolCommandResult{OK: false, Command: commandName, Error: "argument contains blocked shell control pattern", EID: "nnbIek1C"}
+			return toolCommandResult{OK: false, Command: commandName, Error: fmt.Sprintf("argument contains blocked shell control pattern: %q", rejectedValue(arg)), EID: "nnbIek1C"}
 		}
 		if isBlockedDotfileArgument(arg) {
-			return toolCommandResult{OK: false, Command: commandName, Error: "argument references a hidden dotfile", EID: "Vx3TfRk8"}
+			return toolCommandResult{OK: false, Command: commandName, Error: fmt.Sprintf("argument references a hidden dotfile: %q", rejectedValue(arg)), EID: "Vx3TfRk8"}
 		}
 	}
 
