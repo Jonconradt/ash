@@ -5,7 +5,6 @@ package app
 
 import (
 	"encoding/json"
-	"log/slog"
 	"net/http"
 	"strings"
 )
@@ -67,10 +66,6 @@ func (a ollamaAdapter) Endpoint(baseURL string) string {
 }
 
 func (a ollamaAdapter) BuildPayload(aiCfg aiConfig, messages []message, tools []toolDefinition) ([]byte, error) {
-	slog.Debug("AI effort setting unsupported by Ollama SDK",
-		"provider", providerOllama,
-		"effort", effectiveAIEffort(aiCfg),
-		"EID", "Of3sN7yQ")
 	wireMessages := make([]ollamaMessage, 0, len(messages))
 	for _, msg := range messages {
 		wireMsg := ollamaMessage{

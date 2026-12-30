@@ -93,7 +93,7 @@ func effectiveAIEffort(aiCfg aiConfig) string {
 	case "low", "medium", "high", "xhigh", "max":
 		return strings.ToLower(strings.TrimSpace(aiCfg.Effort))
 	default:
-		return "high"
+		return ""
 	}
 }
 

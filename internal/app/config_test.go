@@ -11,6 +11,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	anthropic "github.com/anthropics/anthropic-sdk-go"
+	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime"
 )
 
 func TestAlwaysUseOpenAIAPIForOllama(t *testing.T) {
@@ -44,7 +47,7 @@ func TestParseAIEffort(t *testing.T) {
 		raw  string
 		want string
 	}{
-		{raw: "", want: "high"},
+		{raw: "", want: ""},
 		{raw: "LOW", want: "low"},
 		{raw: "medium", want: "medium"},
 		{raw: "high", want: "high"},
@@ -65,21 +68,69 @@ func TestParseAIEffort(t *testing.T) {
 	}
 }
 
-func TestProviderEffortMappings(t *testing.T) {
-	openAI, ok := openAIReasoningEffort(context.Background(), aiConfig{Effort: "medium"})
-	if !ok || string(openAI) != "medium" {
-		t.Fatalf("OpenAI effort mapping = %q, %v; want medium, true", openAI, ok)
-	}
-	if _, ok := openAIReasoningEffort(context.Background(), aiConfig{Effort: "xhigh"}); ok {
-		t.Fatal("OpenAI unexpectedly supports xhigh")
+func TestAnthropicEffortPayload(t *testing.T) {
+	params := anthropic.MessageNewParams{Model: anthropic.Model("claude-sonnet-4-5"), MaxTokens: 2048}
+	applyAnthropicEffort(&params, aiConfig{Model: "claude-sonnet-4-5", Effort: "high"})
+	if params.Thinking.OfAdaptive != nil || params.OutputConfig.Effort != "" || params.MaxTokens != 2048 {
+		t.Fatalf("unsupported Anthropic model changed payload: %+v", params)
 	}
 
-	google, ok := googleThinkingLevel(context.Background(), aiConfig{Effort: "xhigh"})
-	if !ok || string(google) != "XHIGH" {
-		t.Fatalf("Google effort mapping = %q, %v; want XHIGH, true", google, ok)
+	params = anthropic.MessageNewParams{Model: anthropic.Model("claude-sonnet-4-6"), MaxTokens: 2048}
+	applyAnthropicEffort(&params, aiConfig{Model: "claude-sonnet-4-6", Effort: "high"})
+	if params.Thinking.OfAdaptive == nil {
+		t.Fatal("supported Anthropic model missing adaptive thinking")
 	}
-	if _, ok := googleThinkingLevel(context.Background(), aiConfig{Effort: "max"}); ok {
-		t.Fatal("Google unexpectedly supports max")
+	if params.OutputConfig.Effort != anthropic.OutputConfigEffortHigh {
+		t.Fatalf("Anthropic effort = %q, want high", params.OutputConfig.Effort)
+	}
+	if params.MaxTokens != 8192 {
+		t.Fatalf("Anthropic max_tokens = %d, want 8192", params.MaxTokens)
+	}
+
+	params = anthropic.MessageNewParams{Model: anthropic.Model("claude-sonnet-4-6"), MaxTokens: 2048}
+	applyAnthropicEffort(&params, aiConfig{Model: "claude-sonnet-4-6"})
+	if params.Thinking.OfAdaptive != nil || params.OutputConfig.Effort != "" || params.MaxTokens != 2048 {
+		t.Fatalf("unset Anthropic effort changed payload: %+v", params)
+	}
+}
+
+func TestAnthropicSignedThinkingRoundTrip(t *testing.T) {
+	_, messages := buildAnthropicMessages([]message{{
+		Role:               "assistant",
+		Reasoning:          "check the tool result",
+		ReasoningSignature: "signed-thinking",
+	}}, false)
+	if len(messages) != 1 || len(messages[0].Content) != 1 {
+		t.Fatalf("unexpected Anthropic thinking message: %+v", messages)
+	}
+	if messages[0].Content[0].OfThinking == nil {
+		t.Fatal("Anthropic signed thinking was echoed as unsigned text")
+	}
+	if messages[0].Content[0].OfThinking.Signature != "signed-thinking" {
+		t.Fatalf("Anthropic thinking signature = %q", messages[0].Content[0].OfThinking.Signature)
+	}
+}
+
+func TestBedrockEffortPayload(t *testing.T) {
+	input := &bedrockruntime.ConverseInput{}
+	applyBedrockEffort(input, aiConfig{Model: "amazon.nova-pro-v1:0", Effort: "high"})
+	if input.OutputConfig != nil || input.AdditionalModelRequestFields != nil {
+		t.Fatal("Bedrock non-Claude model received effort fields")
+	}
+
+	input = &bedrockruntime.ConverseInput{}
+	applyBedrockEffort(input, aiConfig{Model: "anthropic.claude-3-5-sonnet-v2:0", Effort: "high"})
+	if input.OutputConfig != nil || input.AdditionalModelRequestFields != nil {
+		t.Fatal("Bedrock unsupported Claude model received effort fields")
+	}
+
+	input = &bedrockruntime.ConverseInput{}
+	applyBedrockEffort(input, aiConfig{Model: "anthropic.claude-sonnet-4-6-v1:0", Effort: "medium"})
+	if input.OutputConfig == nil || input.OutputConfig.Effort == nil || *input.OutputConfig.Effort != "medium" {
+		t.Fatalf("Bedrock Claude effort missing or wrong: %+v", input.OutputConfig)
+	}
+	if input.AdditionalModelRequestFields == nil {
+		t.Fatal("Bedrock Claude model missing adaptive thinking fields")
 	}
 }
 

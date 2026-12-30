@@ -132,7 +132,7 @@ func parseAICacheEnabled(raw string) (bool, error) {
 func parseAIEffort(raw string) (string, error) {
 	trimmed := strings.ToLower(strings.TrimSpace(raw))
 	if trimmed == "" {
-		return "high", nil
+		return "", nil
 	}
 	switch trimmed {
 	case "low", "medium", "high", "xhigh", "max":

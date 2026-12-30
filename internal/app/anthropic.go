@@ -46,11 +46,8 @@ func (a anthropicAdapter) Send(ctx context.Context, aiCfg aiConfig, messages []m
 		MaxTokens: 2048,
 		System:    system,
 		Messages:  msgs,
-		Thinking: anthropic.ThinkingConfigParamUnion{
-			OfAdaptive: &anthropic.ThinkingConfigAdaptiveParam{},
-		},
 	}
-	params.OutputConfig.Effort = anthropic.OutputConfigEffort(effectiveAIEffort(aiCfg))
+	applyAnthropicEffort(&params, aiCfg)
 	if len(tools) > 0 {
 		params.Tools = buildAnthropicTools(tools)
 	}
@@ -63,6 +60,43 @@ func (a anthropicAdapter) Send(ctx context.Context, aiCfg aiConfig, messages []m
 		return chatResponse{}, err
 	}
 	return parseAnthropicMessage(resp), nil
+}
+
+func applyAnthropicEffort(params *anthropic.MessageNewParams, aiCfg aiConfig) {
+	effort := effectiveAIEffort(aiCfg)
+	if effort == "" || !anthropicModelSupportsAdaptiveThinking(aiCfg.Model) {
+		return
+	}
+	params.Thinking = anthropic.ThinkingConfigParamUnion{
+		OfAdaptive: &anthropic.ThinkingConfigAdaptiveParam{},
+	}
+	params.OutputConfig.Effort = anthropic.OutputConfigEffort(effort)
+	switch effort {
+	case "xhigh", "max":
+		params.MaxTokens = 16384
+	case "high":
+		params.MaxTokens = 8192
+	case "low", "medium":
+		params.MaxTokens = 4096
+	}
+}
+
+func anthropicModelSupportsAdaptiveThinking(model string) bool {
+	name := strings.ToLower(model)
+	if !strings.Contains(name, "claude") {
+		return false
+	}
+	supported := []string{
+		"claude-sonnet-4-6", "claude-opus-4-6", "claude-sonnet-4-7", "claude-opus-4-7",
+		"claude-sonnet-4-8", "claude-opus-4-8",
+		"claude-sonnet-5", "claude-opus-5", "claude-haiku-5",
+	}
+	for _, prefix := range supported {
+		if strings.Contains(name, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 func buildAnthropicMessages(messages []message, useCache bool) ([]anthropic.TextBlockParam, []anthropic.MessageParam) {
@@ -101,7 +135,11 @@ func buildAnthropicMessages(messages []message, useCache bool) ([]anthropic.Text
 			// fallback that keeps the turn from being dropped entirely.
 			if msg.Role == "assistant" && len(msg.ToolCalls) == 0 &&
 				len(blocks) == 0 && strings.TrimSpace(msg.Reasoning) != "" {
-				blocks = append(blocks, anthropic.NewTextBlock(reasoningEchoContent(msg.Reasoning)))
+				if strings.TrimSpace(msg.ReasoningSignature) != "" {
+					blocks = append(blocks, anthropic.NewThinkingBlock(msg.ReasoningSignature, msg.Reasoning))
+				} else {
+					blocks = append(blocks, anthropic.NewTextBlock(reasoningEchoContent(msg.Reasoning)))
+				}
 			}
 			for _, call := range msg.ToolCalls {
 				callID := strings.TrimSpace(call.ID)
@@ -161,6 +199,7 @@ func parseAnthropicMessage(resp *anthropic.Message) chatResponse {
 		case "thinking":
 			if thinking := strings.TrimSpace(block.Thinking); thinking != "" {
 				assistant.Reasoning = thinking
+				assistant.ReasoningSignature = strings.TrimSpace(block.Signature)
 			}
 		case "tool_use":
 			assistant.ToolCalls = append(assistant.ToolCalls, toolCall{
