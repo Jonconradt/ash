@@ -19,6 +19,15 @@ type Message struct {
 	Reasoning string `json:"-"`
 	// ReasoningSignature preserves provider-signed thinking for round-trip continuity.
 	ReasoningSignature string `json:"-"`
+	// ReasoningBlocks preserves provider thinking/redacted blocks in response order.
+	ReasoningBlocks []ReasoningBlock `json:"-"`
+}
+
+type ReasoningBlock struct {
+	Type      string
+	Text      string
+	Signature string
+	Data      string
 }
 
 // Attachment is a binary file (image or document) attached to a message, either

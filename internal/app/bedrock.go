@@ -50,7 +50,6 @@ func (a bedrockAdapter) Send(ctx context.Context, aiCfg aiConfig, messages []mes
 		Messages: msgs,
 		System:   system,
 	}
-	applyBedrockEffort(input, aiCfg)
 	if len(tools) > 0 {
 		input.ToolConfig = &types.ToolConfiguration{Tools: buildBedrockTools(tools)}
 	}
@@ -63,34 +62,6 @@ func (a bedrockAdapter) Send(ctx context.Context, aiCfg aiConfig, messages []mes
 		return chatResponse{}, err
 	}
 	return parseBedrockResponse(resp), nil
-}
-
-func applyBedrockEffort(input *bedrockruntime.ConverseInput, aiCfg aiConfig) {
-	effort := effectiveAIEffort(aiCfg)
-	if effort == "" || !bedrockModelSupportsAdaptiveThinking(aiCfg.Model) {
-		return
-	}
-	input.OutputConfig = &types.OutputConfig{Effort: aws.String(effort)}
-	input.AdditionalModelRequestFields = document.NewLazyDocument(map[string]any{
-		"thinking": map[string]any{"type": "adaptive"},
-	})
-}
-
-func bedrockModelSupportsAdaptiveThinking(model string) bool {
-	name := strings.ToLower(strings.TrimSpace(model))
-	if !strings.Contains(name, "anthropic.claude") {
-		return false
-	}
-	supported := []string{
-		"claude-sonnet-4-6", "claude-opus-4-6", "claude-sonnet-4-7", "claude-opus-4-7",
-		"claude-sonnet-4-8", "claude-opus-4-8", "claude-sonnet-5", "claude-opus-5", "claude-haiku-5",
-	}
-	for _, prefix := range supported {
-		if strings.Contains(name, prefix) {
-			return true
-		}
-	}
-	return false
 }
 
 func buildBedrockMessages(messages []message) ([]types.SystemContentBlock, []types.Message) {

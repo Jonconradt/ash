@@ -6,6 +6,7 @@ package app
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 
 	anthropic "github.com/anthropics/anthropic-sdk-go"
@@ -47,7 +48,7 @@ func (a anthropicAdapter) Send(ctx context.Context, aiCfg aiConfig, messages []m
 		System:    system,
 		Messages:  msgs,
 	}
-	applyAnthropicEffort(&params, aiCfg)
+	applyAnthropicEffort(ctx, &params, aiCfg)
 	if len(tools) > 0 {
 		params.Tools = buildAnthropicTools(tools)
 	}
@@ -62,9 +63,18 @@ func (a anthropicAdapter) Send(ctx context.Context, aiCfg aiConfig, messages []m
 	return parseAnthropicMessage(resp), nil
 }
 
-func applyAnthropicEffort(params *anthropic.MessageNewParams, aiCfg aiConfig) {
+func applyAnthropicEffort(ctx context.Context, params *anthropic.MessageNewParams, aiCfg aiConfig) {
 	effort := effectiveAIEffort(aiCfg)
-	if effort == "" || !anthropicModelSupportsAdaptiveThinking(aiCfg.Model) {
+	if effort == "" {
+		return
+	}
+	if !anthropicModelSupportsAdaptiveThinking(aiCfg.Model) {
+		slog.Debug("AI effort setting unsupported by Anthropic model",
+			"request_id", requestIDFromContext(ctx),
+			"provider", providerAnthropic,
+			"model", aiCfg.Model,
+			"effort", effort,
+			"EID", "AnEffortUnsupported")
 		return
 	}
 	params.Thinking = anthropic.ThinkingConfigParamUnion{
@@ -122,24 +132,34 @@ func buildAnthropicMessages(messages []message, useCache bool) ([]anthropic.Text
 			}
 			blocks = append(blocks, anthropic.NewToolResultBlock(msg.ToolCallID, msg.Content, false))
 		} else {
+			if msg.Role == "assistant" {
+				if len(msg.ReasoningBlocks) > 0 {
+					for _, block := range msg.ReasoningBlocks {
+						switch block.Type {
+						case "thinking":
+							if block.Signature != "" {
+								blocks = append(blocks, anthropic.NewThinkingBlock(block.Signature, block.Text))
+							}
+						case "redacted_thinking":
+							if block.Data != "" {
+								blocks = append(blocks, anthropic.NewRedactedThinkingBlock(block.Data))
+							}
+						}
+					}
+				} else if strings.TrimSpace(msg.Reasoning) != "" {
+					if strings.TrimSpace(msg.ReasoningSignature) != "" {
+						blocks = append(blocks, anthropic.NewThinkingBlock(msg.ReasoningSignature, msg.Reasoning))
+					} else if len(msg.ToolCalls) == 0 {
+						blocks = append(blocks, anthropic.NewTextBlock(reasoningEchoContent(msg.Reasoning)))
+					}
+				}
+			}
 			if text := strings.TrimSpace(msg.Content); text != "" {
 				block := anthropic.NewTextBlock(text)
 				if useCache && msg.Role == "user" {
 					block.OfText.CacheControl = anthropic.NewCacheControlEphemeralParam()
 				}
 				blocks = append(blocks, block)
-			}
-			// Echo a reasoning-only assistant turn as text so the continuation retry
-			// resumes the chain of thought. A signed thinking block would be ideal,
-			// but the signature is not captured at parse time, so text is the safe
-			// fallback that keeps the turn from being dropped entirely.
-			if msg.Role == "assistant" && len(msg.ToolCalls) == 0 &&
-				len(blocks) == 0 && strings.TrimSpace(msg.Reasoning) != "" {
-				if strings.TrimSpace(msg.ReasoningSignature) != "" {
-					blocks = append(blocks, anthropic.NewThinkingBlock(msg.ReasoningSignature, msg.Reasoning))
-				} else {
-					blocks = append(blocks, anthropic.NewTextBlock(reasoningEchoContent(msg.Reasoning)))
-				}
 			}
 			for _, call := range msg.ToolCalls {
 				callID := strings.TrimSpace(call.ID)
@@ -197,10 +217,18 @@ func parseAnthropicMessage(resp *anthropic.Message) chatResponse {
 				textParts = append(textParts, text)
 			}
 		case "thinking":
-			if thinking := strings.TrimSpace(block.Thinking); thinking != "" {
-				assistant.Reasoning = thinking
-				assistant.ReasoningSignature = strings.TrimSpace(block.Signature)
+			assistant.ReasoningBlocks = append(assistant.ReasoningBlocks, reasoningBlock{
+				Type: "thinking", Text: block.Thinking, Signature: block.Signature,
+			})
+			if assistant.Reasoning != "" {
+				assistant.Reasoning += "\n"
 			}
+			assistant.Reasoning += block.Thinking
+			assistant.ReasoningSignature = block.Signature
+		case "redacted_thinking":
+			assistant.ReasoningBlocks = append(assistant.ReasoningBlocks, reasoningBlock{
+				Type: "redacted_thinking", Data: block.Data,
+			})
 		case "tool_use":
 			assistant.ToolCalls = append(assistant.ToolCalls, toolCall{
 				ID:   block.ID,

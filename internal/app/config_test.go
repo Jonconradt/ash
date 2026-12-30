@@ -4,6 +4,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"net"
@@ -13,7 +14,6 @@ import (
 	"testing"
 
 	anthropic "github.com/anthropics/anthropic-sdk-go"
-	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime"
 )
 
 func TestAlwaysUseOpenAIAPIForOllama(t *testing.T) {
@@ -70,13 +70,13 @@ func TestParseAIEffort(t *testing.T) {
 
 func TestAnthropicEffortPayload(t *testing.T) {
 	params := anthropic.MessageNewParams{Model: anthropic.Model("claude-sonnet-4-5"), MaxTokens: 2048}
-	applyAnthropicEffort(&params, aiConfig{Model: "claude-sonnet-4-5", Effort: "high"})
+	applyAnthropicEffort(context.Background(), &params, aiConfig{Model: "claude-sonnet-4-5", Effort: "high"})
 	if params.Thinking.OfAdaptive != nil || params.OutputConfig.Effort != "" || params.MaxTokens != 2048 {
 		t.Fatalf("unsupported Anthropic model changed payload: %+v", params)
 	}
 
 	params = anthropic.MessageNewParams{Model: anthropic.Model("claude-sonnet-4-6"), MaxTokens: 2048}
-	applyAnthropicEffort(&params, aiConfig{Model: "claude-sonnet-4-6", Effort: "high"})
+	applyAnthropicEffort(context.Background(), &params, aiConfig{Model: "claude-sonnet-4-6", Effort: "high"})
 	if params.Thinking.OfAdaptive == nil {
 		t.Fatal("supported Anthropic model missing adaptive thinking")
 	}
@@ -88,49 +88,86 @@ func TestAnthropicEffortPayload(t *testing.T) {
 	}
 
 	params = anthropic.MessageNewParams{Model: anthropic.Model("claude-sonnet-4-6"), MaxTokens: 2048}
-	applyAnthropicEffort(&params, aiConfig{Model: "claude-sonnet-4-6"})
+	applyAnthropicEffort(context.Background(), &params, aiConfig{Model: "claude-sonnet-4-6"})
 	if params.Thinking.OfAdaptive != nil || params.OutputConfig.Effort != "" || params.MaxTokens != 2048 {
 		t.Fatalf("unset Anthropic effort changed payload: %+v", params)
 	}
 }
 
-func TestAnthropicSignedThinkingRoundTrip(t *testing.T) {
-	_, messages := buildAnthropicMessages([]message{{
-		Role:               "assistant",
-		Reasoning:          "check the tool result",
-		ReasoningSignature: "signed-thinking",
-	}}, false)
-	if len(messages) != 1 || len(messages[0].Content) != 1 {
-		t.Fatalf("unexpected Anthropic thinking message: %+v", messages)
+func TestAnthropicUnsupportedEffortWarns(t *testing.T) {
+	origWriter := debugWriter
+	origJSON := debugJSONLogging
+	t.Cleanup(func() {
+		debugWriter = origWriter
+		debugJSONLogging = origJSON
+	})
+	var buf bytes.Buffer
+	debugWriter = &buf
+	debugJSONLogging = true
+	t.Setenv("ASH_VERBOSE", "1")
+	configureDebugLogging()
+
+	params := anthropic.MessageNewParams{Model: anthropic.Model("claude-3-5-sonnet"), MaxTokens: 2048}
+	applyAnthropicEffort(context.Background(), &params, aiConfig{
+		Model: "claude-3-5-sonnet", Effort: "high",
+	})
+	if strings.Contains(buf.String(), "AI effort setting unsupported") == false {
+		t.Fatalf("unsupported Anthropic effort did not emit warning: %q", buf.String())
 	}
-	if messages[0].Content[0].OfThinking == nil {
-		t.Fatal("Anthropic signed thinking was echoed as unsigned text")
-	}
-	if messages[0].Content[0].OfThinking.Signature != "signed-thinking" {
-		t.Fatalf("Anthropic thinking signature = %q", messages[0].Content[0].OfThinking.Signature)
+	if params.Thinking.OfAdaptive != nil || params.OutputConfig.Effort != "" || params.MaxTokens != 2048 {
+		t.Fatalf("unsupported Anthropic effort changed payload: %+v", params)
 	}
 }
 
-func TestBedrockEffortPayload(t *testing.T) {
-	input := &bedrockruntime.ConverseInput{}
-	applyBedrockEffort(input, aiConfig{Model: "amazon.nova-pro-v1:0", Effort: "high"})
-	if input.OutputConfig != nil || input.AdditionalModelRequestFields != nil {
-		t.Fatal("Bedrock non-Claude model received effort fields")
+func TestParseAnthropicMultipleAndRedactedThinking(t *testing.T) {
+	resp := &anthropic.Message{Content: []anthropic.ContentBlockUnion{
+		{Type: "thinking", Thinking: " first exact ", Signature: "sig-1"},
+		{Type: "redacted_thinking", Data: "opaque-exact"},
+		{Type: "thinking", Thinking: "\nsecond exact\n", Signature: "sig-2"},
+	}}
+	got := parseAnthropicMessage(resp).Message
+	if got.Reasoning != " first exact \n\nsecond exact\n" {
+		t.Fatalf("Anthropic reasoning aggregate = %q", got.Reasoning)
 	}
+	if len(got.ReasoningBlocks) != 3 {
+		t.Fatalf("Anthropic reasoning blocks = %d, want 3", len(got.ReasoningBlocks))
+	}
+	if got.ReasoningBlocks[0].Text != " first exact " ||
+		got.ReasoningBlocks[0].Signature != "sig-1" ||
+		got.ReasoningBlocks[1].Data != "opaque-exact" ||
+		got.ReasoningBlocks[2].Text != "\nsecond exact\n" ||
+		got.ReasoningBlocks[2].Signature != "sig-2" {
+		t.Fatalf("Anthropic reasoning blocks not preserved: %+v", got.ReasoningBlocks)
+	}
+}
 
-	input = &bedrockruntime.ConverseInput{}
-	applyBedrockEffort(input, aiConfig{Model: "anthropic.claude-3-5-sonnet-v2:0", Effort: "high"})
-	if input.OutputConfig != nil || input.AdditionalModelRequestFields != nil {
-		t.Fatal("Bedrock unsupported Claude model received effort fields")
+func TestAnthropicSignedThinkingRoundTrip(t *testing.T) {
+	_, messages := buildAnthropicMessages([]message{{
+		Role:    "assistant",
+		Content: "answer",
+		ReasoningBlocks: []reasoningBlock{
+			{Type: "thinking", Text: " exact thinking \n", Signature: "signed-thinking"},
+			{Type: "redacted_thinking", Data: "opaque-data"},
+		},
+		ToolCalls: []toolCall{{
+			ID:       "tool-1",
+			Function: toolFunctionCall{Name: "lookup", Arguments: map[string]any{"q": "x"}},
+		}},
+	}}, false)
+	if len(messages) != 1 || len(messages[0].Content) != 4 {
+		t.Fatalf("unexpected Anthropic thinking message: %+v", messages)
 	}
-
-	input = &bedrockruntime.ConverseInput{}
-	applyBedrockEffort(input, aiConfig{Model: "anthropic.claude-sonnet-4-6-v1:0", Effort: "medium"})
-	if input.OutputConfig == nil || input.OutputConfig.Effort == nil || *input.OutputConfig.Effort != "medium" {
-		t.Fatalf("Bedrock Claude effort missing or wrong: %+v", input.OutputConfig)
+	if messages[0].Content[0].OfThinking == nil ||
+		messages[0].Content[0].OfThinking.Thinking != " exact thinking \n" ||
+		messages[0].Content[0].OfThinking.Signature != "signed-thinking" {
+		t.Fatal("Anthropic signed thinking was modified or not emitted before tool use")
 	}
-	if input.AdditionalModelRequestFields == nil {
-		t.Fatal("Bedrock Claude model missing adaptive thinking fields")
+	if messages[0].Content[1].OfRedactedThinking == nil ||
+		messages[0].Content[1].OfRedactedThinking.Data != "opaque-data" {
+		t.Fatal("Anthropic redacted thinking was modified or omitted")
+	}
+	if messages[0].Content[3].OfToolUse == nil {
+		t.Fatal("Anthropic tool use block missing after thinking")
 	}
 }
 
