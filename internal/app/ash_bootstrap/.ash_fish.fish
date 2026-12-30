@@ -132,6 +132,24 @@ function _ash_prompt_processing_enabled
 	test "$expires_at" -le "$now"
 end
 
+function _ash_run
+	command sh -c '
+		trap '\''if command -v pkcheck >/dev/null 2>&1; then command pkcheck --revoke-temp; fi'\'' EXIT
+		trap '\''exit 129'\'' HUP
+		trap '\''exit 130'\'' INT
+		trap '\''exit 143'\'' TERM
+		if command -v sudo >/dev/null 2>&1; then
+			command sudo -k || exit $?
+		fi
+		if command -v pkcheck >/dev/null 2>&1; then
+			command pkcheck --revoke-temp || exit $?
+		elif command -v run0 >/dev/null 2>&1; then
+			exit 1
+		fi
+		command ash "$@"
+	' sh $argv
+end
+
 function _ash_prepare_prompt
 	_ash_ensure_broker >/dev/null 2>&1
 end
@@ -154,7 +172,7 @@ function fish_command_not_found
 			return 127
 		end
 		_ash_prepare_prompt
-		command ash -- $argv
+		_ash_run -- $argv
 		return $status
 	end
 	if functions -q __ash_original_command_not_found
@@ -181,7 +199,7 @@ function ash
 			touch "$ASH_BROKER_LEASE"
 		end
 	end
-	command ash $argv
+	_ash_run $argv
 end
 
 function _ash_trim_trailing_punctuation
@@ -301,7 +319,7 @@ function _ash_route_or_delegate
 	end
 	if _ash_should_route "$cmd" $argv
 		_ash_prepare_prompt
-		command ash -- "$cmd" $argv
+		_ash_run -- "$cmd" $argv
 		return $status
 	end
 	command "$cmd" $argv
@@ -316,10 +334,10 @@ function _ash_route_or_delegate_say
 	end
 	if _ash_should_route "$cmd" $argv
 		if command -q say
-			command ash --say "$cmd" $argv
+			_ash_run --say "$cmd" $argv
 			return $status
 		end
-		command ash -- "$cmd" $argv
+		_ash_run -- "$cmd" $argv
 		return $status
 	end
 	command "$cmd" $argv
@@ -346,7 +364,7 @@ function Test
 	end
 	if _ash_should_route Test $argv
 		_ash_prepare_prompt
-		command ash -- Test $argv
+		_ash_run -- Test $argv
 		return $status
 	end
 	builtin test $argv
@@ -358,7 +376,7 @@ function Type
 	end
 	if _ash_should_route Type $argv
 		_ash_prepare_prompt
-		command ash -- Type $argv
+		_ash_run -- Type $argv
 		return $status
 	end
 	builtin type $argv

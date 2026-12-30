@@ -87,6 +87,24 @@ _ash_shutdown_broker() {
 	return 0
 }
 
+_ash_run() {
+	sh -c '
+		trap '\''if command -v pkcheck >/dev/null 2>&1; then command pkcheck --revoke-temp; fi'\'' EXIT
+		trap '\''exit 129'\'' HUP
+		trap '\''exit 130'\'' INT
+		trap '\''exit 143'\'' TERM
+		if command -v sudo >/dev/null 2>&1; then
+			command sudo -k || exit $?
+		fi
+		if command -v pkcheck >/dev/null 2>&1; then
+			command pkcheck --revoke-temp || exit $?
+		elif command -v run0 >/dev/null 2>&1; then
+			exit 1
+		fi
+		command ash "$@"
+	' sh "$@"
+}
+
 _ash_prompt_processing_enabled() {
 	local snooze_file="$_ash_state_dir/.ash_snooze_until"
 	[[ -r "$snooze_file" ]] || return 0
@@ -176,7 +194,7 @@ command_not_found_handler() {
 			return 127
 		fi
 		_ash_ensure_broker >/dev/null 2>&1
-		command ash -- "$@"
+		_ash_run -- "$@"
 		return $?
 	fi
 	if (( $+functions[_ash_original_command_not_found_handler] )); then
@@ -198,7 +216,7 @@ ash() {
 		_ash_ensure_broker >/dev/null 2>&1
 		[[ -n "${ASH_BROKER_LEASE:-}" ]] && touch "$ASH_BROKER_LEASE"
 	fi
-	command ash "$@"
+	_ash_run "$@"
 }
 
 _ash_ensure_broker >/dev/null 2>&1
