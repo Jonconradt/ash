@@ -20,7 +20,7 @@ if [[ "${CARGO_AUDIT_FORCE_SYNC:-0}" != "1" && -f "$marker" ]]; then
 	fi
 fi
 
-if cargo audit --help 2>/dev/null | grep -qE '(^|[[:space:]])update-db([[:space:],]|$)' ; then
+if cargo audit --help 2>/dev/null | grep -E '(^|[[:space:]])update-db([[:space:],]|$)' >/dev/null; then
 	cargo audit update-db
 elif [[ -d "$db/.git" ]]; then
 	git -C "$db" fetch --quiet origin
