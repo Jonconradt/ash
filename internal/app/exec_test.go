@@ -18,6 +18,51 @@ import (
 	"time"
 )
 
+func TestClassifyToolExit(t *testing.T) {
+	tests := []struct {
+		name      string
+		command   string
+		exitCode  int
+		category  string
+		action    string
+		retryable bool
+	}{
+		{name: "success", command: "printf ok", exitCode: 0, category: "success", action: "none"},
+		{name: "general failure", command: "false", exitCode: 1, category: "general_failure", action: "inspect"},
+		{name: "usage", command: "curl bad", exitCode: 2, category: "usage_or_shell_error", action: "help", retryable: true},
+		{name: "not executable", command: "script", exitCode: 126, category: "not_executable", action: "permission"},
+		{name: "not found", command: "missing", exitCode: 127, category: "command_not_found", action: "diagnose"},
+		{name: "grep no match", command: "grep needle file", exitCode: 1, category: "no_match", action: "none"},
+		{name: "grep error", command: "grep needle file", exitCode: 2, category: "usage_or_error", action: "diagnose", retryable: true},
+		{name: "diff differs", command: "diff a b", exitCode: 1, category: "files_differ", action: "none"},
+		{name: "test false", command: "test -f missing", exitCode: 1, category: "condition_false", action: "none"},
+		{name: "apt", command: "apt install foo", exitCode: 100, category: "apt_error", action: "diagnose", retryable: true},
+		{name: "timeout", command: "timeout 5 sleep 30", exitCode: 124, category: "timeout", action: "diagnose", retryable: true},
+		{name: "sysexits usage", command: "tool", exitCode: 64, category: "sysexits_usage", action: "help", retryable: true},
+		{name: "sysexits permission", command: "tool", exitCode: 77, category: "sysexits_noperm", action: "permission"},
+		{name: "sigterm", command: "sleep 30", exitCode: 143, category: "signal_term", action: "cancel_or_safe_retry"},
+		{name: "sigkill", command: "worker", exitCode: 137, category: "signal_kill", action: "crash_or_resource"},
+		{name: "sigpipe", command: "producer", exitCode: 141, category: "signal_pipe", action: "inspect", retryable: true},
+		{name: "unknown signal", command: "worker", exitCode: 132, category: "unknown_signal", action: "inspect"},
+		{name: "unknown code", command: "worker", exitCode: 79, category: "application_failure", action: "inspect"},
+		{name: "ssh", command: "ssh host true", exitCode: 255, category: "ssh_failure", action: "diagnose", retryable: true},
+		{name: "process error", command: "worker", exitCode: -1, category: "process_error", action: "inspect"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := classifyToolExit(tt.command, tt.exitCode)
+			if got.Category != tt.category || got.Action != tt.action || got.Retryable != tt.retryable {
+				t.Fatalf("classifyToolExit(%q, %d) = %+v, want category=%q action=%q retryable=%t",
+					tt.command, tt.exitCode, got, tt.category, tt.action, tt.retryable)
+			}
+			if tt.exitCode != 0 && got.Guidance == "" {
+				t.Fatalf("classifyToolExit(%q, %d) returned no guidance", tt.command, tt.exitCode)
+			}
+		})
+	}
+}
+
 func TestMaxAgents(t *testing.T) {
 	t.Setenv(maxAgentsEnvName, "")
 	if got := maxAgents(); got != defaultMaxAgents {

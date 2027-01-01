@@ -19,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/Jonconradt/ash/internal/localize"
 )
 
 type agentBudget struct {
@@ -296,6 +298,176 @@ func pipelineExitCode(err error) int {
 		return exitErr.ExitCode()
 	}
 	return -1
+}
+
+type exitRecovery struct {
+	Category  string
+	Action    string
+	Retryable bool
+	Guidance  string
+}
+
+func classifyToolExit(command string, exitCode int) exitRecovery {
+	if exitCode == -1 {
+		return exitRecovery{"process_error", "inspect", false, localize.Text("exit.guidance.process_error")}
+	}
+	if exitCode == 0 {
+		return exitRecovery{"success", "none", false, ""}
+	}
+
+	base := ""
+	fields := strings.Fields(command)
+	if len(fields) > 0 {
+		base = filepath.Base(fields[0])
+	}
+
+	switch base {
+	case "test", "[":
+		if exitCode == 1 {
+			return exitRecovery{"condition_false", "none", false, localize.Text("exit.guidance.condition_false")}
+		}
+	case "grep":
+		if exitCode == 1 {
+			return exitRecovery{"no_match", "none", false, localize.Text("exit.guidance.no_match")}
+		}
+		if exitCode == 2 {
+			return exitRecovery{"usage_or_error", "diagnose", true, localize.Text("exit.guidance.grep_error")}
+		}
+	case "diff", "cmp":
+		if exitCode == 1 {
+			return exitRecovery{"files_differ", "none", false, localize.Text("exit.guidance.files_differ")}
+		}
+		if exitCode == 2 {
+			return exitRecovery{"io_or_usage_error", "diagnose", true, localize.Text("exit.guidance.diff_error")}
+		}
+	case "timeout":
+		if exitCode == 124 {
+			return exitRecovery{"timeout", "diagnose", true, localize.Text("exit.guidance.timeout_elapsed")}
+		}
+		if exitCode == 125 {
+			return exitRecovery{"timeout_failed", "diagnose", false, localize.Text("exit.guidance.timeout_failed")}
+		}
+	case "apt", "apt-get":
+		if exitCode == 100 {
+			return exitRecovery{"apt_error", "diagnose", true, localize.Text("exit.guidance.apt_error")}
+		}
+	case "ssh":
+		if exitCode == 255 {
+			return exitRecovery{"ssh_failure", "diagnose", true, localize.Text("exit.guidance.ssh_failure")}
+		}
+	}
+
+	switch exitCode {
+	case 1:
+		return exitRecovery{"general_failure", "inspect", false, localize.Text("exit.guidance.general_failure")}
+	case 2:
+		return exitRecovery{"usage_or_shell_error", "help", true, localize.Text("exit.guidance.usage")}
+	case 126:
+		return exitRecovery{"not_executable", "permission", false, localize.Text("exit.guidance.not_executable")}
+	case 127:
+		return exitRecovery{"command_not_found", "diagnose", false, localize.Text("exit.guidance.command_not_found")}
+	case 124:
+		return exitRecovery{"timeout", "diagnose", true, localize.Text("exit.guidance.timeout_elapsed")}
+	case 125:
+		return exitRecovery{"timeout_failed", "diagnose", false, localize.Text("exit.guidance.timeout_failed")}
+	case 100:
+		return exitRecovery{"apt_error", "diagnose", true, localize.Text("exit.guidance.apt_error")}
+	case 255:
+		return exitRecovery{"ssh_or_application_failure", "diagnose", true, localize.Text("exit.guidance.unknown_255")}
+	}
+
+	if exitCode >= 64 && exitCode <= 78 {
+		names := map[int]string{
+			64: "EX_USAGE", 65: "EX_DATAERR", 66: "EX_NOINPUT", 67: "EX_NOUSER",
+			68: "EX_NOHOST", 69: "EX_UNAVAILABLE", 70: "EX_SOFTWARE",
+			71: "EX_OSERR", 72: "EX_OSFILE", 73: "EX_CANTCREAT",
+			74: "EX_IOERR", 75: "EX_TEMPFAIL", 76: "EX_PROTOCOL",
+			77: "EX_NOPERM", 78: "EX_CONFIG",
+		}
+		name := names[exitCode]
+		retryable := false
+		switch exitCode {
+		case 64, 65, 69, 75:
+			retryable = true
+		}
+		action := "inspect"
+		switch exitCode {
+		case 64, 65:
+			action = "help"
+		case 77:
+			action = "permission"
+		}
+		guidanceKey := "exit.guidance.sysexits"
+		guidance := localize.Format(guidanceKey, []any{name, exitCode})
+		return exitRecovery{"sysexits_" + strings.ToLower(strings.TrimPrefix(name, "EX_")), action, retryable, guidance}
+	}
+
+	if exitCode >= 129 && exitCode <= 255 {
+		signalNumber := exitCode - 128
+		signals := map[int]string{
+			1: "SIGHUP", 2: "SIGINT", 3: "SIGQUIT", 6: "SIGABRT",
+			9: "SIGKILL", 11: "SIGSEGV", 13: "SIGPIPE", 15: "SIGTERM",
+		}
+		if signalName, ok := signals[signalNumber]; ok {
+			key := "exit.guidance.signal." + strings.ToLower(strings.TrimPrefix(signalName, "SIG"))
+			retryable := signalName == "SIGPIPE"
+			action := "inspect"
+			if signalName == "SIGHUP" || signalName == "SIGINT" || signalName == "SIGTERM" {
+				retryable = false
+				action = "cancel_or_safe_retry"
+			}
+			if signalName == "SIGKILL" || signalName == "SIGSEGV" {
+				action = "crash_or_resource"
+			}
+			return exitRecovery{"signal_" + strings.ToLower(strings.TrimPrefix(signalName, "SIG")), action, retryable, localize.Text(key)}
+		}
+		return exitRecovery{"unknown_signal", "inspect", false, localize.Format("exit.guidance.unknown_signal", []any{signalNumber, exitCode})}
+	}
+
+	return exitRecovery{"application_failure", "inspect", false, localize.Format("exit.guidance.application_failure", []any{exitCode})}
+}
+
+func decorateToolCommandResult(result *toolCommandResult) {
+	recovery := classifyToolExit(result.Command, result.ExitCode)
+	result.Category = recovery.Category
+	result.Action = recovery.Action
+	result.Retryable = recovery.Retryable
+	result.Guidance = recovery.Guidance
+
+	if result.ExitCode >= 0 && (recovery.Action == "help" || result.ExitCode == 126 || result.ExitCode == 127) {
+		result.Diagnostic = collectExitDiagnostic(result.Command)
+	}
+}
+
+func collectExitDiagnostic(command string) string {
+	fields := strings.Fields(command)
+	if len(fields) == 0 || len(fields) > 64 {
+		return ""
+	}
+	name := filepath.Base(fields[0])
+	if name == "" || name == "." || name == ".." {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	helpCmd := exec.CommandContext(ctx, name, "--help")
+	output, err := helpCmd.CombinedOutput()
+	if err == nil || len(output) > 0 {
+		text := truncateForToolOutput(string(output), 4096)
+		text = strings.TrimSpace(text)
+		if text != "" {
+			return text
+		}
+	}
+
+	ctx, cancel = context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	manCmd := exec.CommandContext(ctx, "man", name)
+	output, err = manCmd.CombinedOutput()
+	if err == nil || len(output) > 0 {
+		return truncateForToolOutput(strings.TrimSpace(string(output)), 4096)
+	}
+	return ""
 }
 
 // isInteractiveStdin reports whether stdin is connected to a terminal device.

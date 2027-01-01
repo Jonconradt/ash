@@ -440,6 +440,7 @@ func (s localToolShim) CallTool(ctx context.Context, name string, args map[strin
 		result = toolCommandResult{OK: false, Error: fmt.Sprintf("unknown tool: %s", name), EID: "Ryr9hU7l"}
 	}
 	result.Untrusted = true
+	decorateToolCommandResult(&result)
 
 	encoded, err := json.Marshal(result)
 	if err != nil {

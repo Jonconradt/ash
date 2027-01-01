@@ -34,6 +34,11 @@ type toolCommandResult struct {
 	Stdout      string       `json:"stdout,omitempty"`
 	Stderr      string       `json:"stderr,omitempty"`
 	Error       string       `json:"error,omitempty"`
+	Category    string       `json:"category,omitempty"`
+	Action      string       `json:"action,omitempty"`
+	Retryable   bool         `json:"retryable"`
+	Guidance    string       `json:"guidance,omitempty"`
+	Diagnostic  string       `json:"diagnostic,omitempty"`
 	EID         string       `json:"eid,omitempty"`
 	Attachments []attachment `json:"-"`
 }
