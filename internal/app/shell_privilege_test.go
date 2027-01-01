@@ -10,8 +10,17 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
+
+func interactiveShellTestCommand(ctx context.Context, shell string, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, shell, args...)
+	// Interactive shells can open /dev/tty even with all standard streams redirected.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	return cmd
+}
 
 func TestShellPrivilegeCacheClearing(t *testing.T) {
 	shells := []struct {
@@ -73,7 +82,9 @@ func TestShellPrivilegeCacheClearing(t *testing.T) {
 						invocation = shell.missingCommand
 					}
 					logPath := filepath.Join(dir, "calls")
-					cmd := exec.CommandContext(context.Background(), shellPath, "-ic", string(asset)+"\n"+invocation+"\n")
+					ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+					defer cancel()
+					cmd := interactiveShellTestCommand(ctx, shellPath, "-ic", string(asset)+"\n"+invocation+"\n")
 					cmd.Env = []string{"HOME=" + dir, "PATH=" + dir, "ASH_TEST_CALLS=" + logPath, "ASH_TEST_SUDO_EXIT=" + tc.sudoExit, "ASH_TEST_PKCHECK_EXIT=" + tc.pkcheckExit, "ASH_TEST_ASH_EXIT=" + tc.ashExit}
 					output, err := cmd.CombinedOutput()
 					status := 0

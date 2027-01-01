@@ -10,11 +10,21 @@
 # together in a single write after the command finishes, so concurrent steps
 # (make -j) do not interleave their status lines.
 # Set V=1, VERBOSE=1, or ASH_VERBOSE=1 to stream command output.
+# --errors-only captures output regardless of verbosity and omits success lines.
 #
-# Usage: run-quiet.sh <label> <command> [args...]
+# Usage: run-quiet.sh [--errors-only] <label> <command> [args...]
 # Exit status is the command's exit status (non-zero on failure).
 
 set -u
+
+errors_only=0
+verbose=0
+if [[ "$1" == "--errors-only" ]]; then
+	errors_only=1
+	shift
+elif [[ "${V:-0}" == "1" || "${VERBOSE:-0}" == "1" || "${ASH_VERBOSE:-0}" == "1" ]]; then
+	verbose=1
+fi
 
 label="$1"
 shift
@@ -47,7 +57,7 @@ trap 'failed_signal TERM 143' TERM
 trap 'failed_signal TTIN 149' TTIN
 trap 'failed_signal TTOU 149' TTOU
 
-if [[ "${V:-0}" == "1" || "${VERBOSE:-0}" == "1" || "${ASH_VERBOSE:-0}" == "1" ]]; then
+if [[ "$verbose" == "1" ]]; then
 	run_command "$@"
 	status=$?
 else
@@ -55,7 +65,9 @@ else
 	status=$?
 fi
 if [[ "$status" -eq 0 ]]; then
-	printf '==> %s ... ok\n' "$label"
+	if [[ "$errors_only" == "0" ]]; then
+		printf '==> %s ... ok\n' "$label"
+	fi
 	exit 0
 fi
 
@@ -64,7 +76,7 @@ if [[ "$status" -gt 128 ]]; then
 	signal_number=$((status - 128))
 	signal_name="$(kill -l "$signal_number" 2>/dev/null || true)"
 fi
-if [[ "${V:-0}" == "1" || "${VERBOSE:-0}" == "1" || "${ASH_VERBOSE:-0}" == "1" ]]; then
+if [[ "$verbose" == "1" ]]; then
 	if [[ -n "$signal_name" ]]; then
 		printf '==> %s ... FAILED (exit %d, signal SIG%s)\n' "$label" "$status" "$signal_name"
 	else

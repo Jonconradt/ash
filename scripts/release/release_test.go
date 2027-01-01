@@ -164,52 +164,73 @@ func TestReleaseVersionRemainsFrozenAfterTagging(t *testing.T) {
 	for _, channel := range []string{"beta", "stable", "nightly"} {
 		t.Run(channel, func(t *testing.T) {
 			_, dir := releaseFixture(t)
-			makefile := filepath.Join(dir, "release.mk")
-			data, err := os.ReadFile(makefile)
+			remote := filepath.Join(t.TempDir(), "origin.git")
+			runFixture(t, dir, nil, "git", "init", "--bare", remote)
+			runFixture(t, dir, nil, "git", "remote", "add", "origin", remote)
+			runFixture(t, dir, nil, "git", "tag", "v1.1.7")
+			want := strings.TrimSpace(runFixture(t, dir, nil, "bash", "scripts/release/next_version.sh", channel))
+			writeFixture(t, filepath.Join(dir, "dist/release/release-notes.md"), "fixture notes", 0o644)
+			writeFixture(t, filepath.Join(dir, "dist/steps.mk"), `
+update-dependencies:
+	@test "$(UPDATE_DEPENDENCIES_ASSUME_YES)" = 1
+	@test "$(V)$(VERBOSE)$(ASH_VERBOSE)" = 000
+	@echo "$@ $(RELEASE_VERSION)" >> dist/steps.log
+release-check release-clean release-build release-translate release-pkg release-validate release-notes release-watch:
+	@echo "$@ $(RELEASE_VERSION)" >> dist/steps.log
+	@echo "$@ stdout"
+	@echo "$@ stderr" >&2
+`, 0o644)
+			writeFixture(t, filepath.Join(dir, "dist/invoke.mk"), `
+MAKE := $(MAKE) -f Makefile -f dist/steps.mk
+`, 0o644)
+			output := runFixture(t, dir, []string{"ASH_VERBOSE=1"}, "make", "--no-print-directory",
+				"-f", "Makefile", "-f", "dist/invoke.mk", "release", "CHANNEL="+channel, "RELEASE_VERIFY_TARGET=", "V=1")
+			if output != "release: ok\n" {
+				t.Fatalf("release output = %q, want just the success summary", output)
+			}
+			steps, err := os.ReadFile(filepath.Join(dir, "dist/steps.log"))
 			if err != nil {
 				t.Fatal(err)
 			}
-			writeFixture(t, makefile, strings.Replace(string(data),
-				"release-check: $(RELEASE_VERIFY_TARGET)",
-				"release-check:", 1), 0o644)
-			runFixture(t, dir, nil, "git", "tag", "v1.1.7")
-			want := strings.TrimSpace(runFixture(t, dir, nil, "bash", "scripts/release/next_version.sh", channel))
-			writeFixture(t, filepath.Join(dir, "steps.mk"), `
-update-dependencies:
-	@echo "UPDATE"
-release-check release-clean release-build release-translate release-pkg release-validate release-notes:
-	@echo "STEP $(RELEASE_VERSION)"
-release-publish:
-	@git tag "$(RELEASE_VERSION)"
-	@echo "STEP $(RELEASE_VERSION)"
-release-watch:
-	@echo "STEP $(RELEASE_VERSION)"
-`, 0o644)
-			writeFixture(t, filepath.Join(dir, "invoke.mk"), `
-MAKE := $(MAKE) -f Makefile -f steps.mk
-`, 0o644)
-			output := runFixture(t, dir, nil, "make", "--no-print-directory", "-f", "Makefile", "-f", "steps.mk", "-f", "invoke.mk", "release", "CHANNEL="+channel)
-			updateIndex := strings.Index(output, "UPDATE\n")
-			if updateIndex < 0 || updateIndex > strings.Index(output, "STEP ") {
-				t.Fatalf("dependency updates did not run before release steps:\n%s", output)
+			wantSteps := []string{"update-dependencies", "release-check", "release-clean", "release-build"}
+			if channel != "nightly" {
+				wantSteps = append(wantSteps, "release-translate")
 			}
-			count := 0
-			for line := range strings.SplitSeq(output, "\n") {
-				if strings.HasPrefix(line, "STEP ") {
-					count++
-					if line != "STEP "+want {
-						t.Fatalf("version changed after tagging: %s; want %s", line, want)
-					}
-				}
+			wantSteps = append(wantSteps, "release-pkg", "release-validate", "release-notes", "release-watch")
+			if got, expected := string(steps), strings.Join(wantSteps, " "+want+"\n")+" "+want+"\n"; got != expected {
+				t.Fatalf("release steps = %q, want %q", got, expected)
 			}
-			wantSteps := 9
-			if channel == "nightly" {
-				wantSteps--
-			}
-			if count != wantSteps {
-				t.Fatalf("ran %d release steps, want %d\n%s", count, wantSteps, output)
+			head := strings.TrimSpace(runFixture(t, dir, nil, "git", "rev-parse", "HEAD"))
+			got := strings.TrimSpace(runFixture(t, dir, nil, "git", "--git-dir="+remote, "rev-parse", "refs/tags/"+want+"^{}"))
+			if got != head {
+				t.Fatalf("remote release tag points to %s, want %s", got, head)
 			}
 		})
+	}
+}
+
+func TestReleaseStopsOnFailedPackaging(t *testing.T) {
+	_, dir := releaseFixture(t)
+	writeFixture(t, filepath.Join(dir, "dist/steps.mk"), `
+update-dependencies release-check release-clean release-build release-translate:
+	@echo "successful stage noise"
+release-pkg:
+	@echo "packaging diagnostic" >&2
+	@exit 42
+release-validate release-publish:
+	@touch dist/unexpected-stage
+`, 0o644)
+	writeFixture(t, filepath.Join(dir, "dist/invoke.mk"), "MAKE := $(MAKE) -f Makefile -f dist/steps.mk\n", 0o644)
+	cmd := fixtureCommand(dir, nil, "make", "--no-print-directory", "-f", "Makefile", "-f", "dist/invoke.mk",
+		"release", "CHANNEL=stable", "RELEASE_VERIFY_TARGET=")
+	output, err := cmd.CombinedOutput()
+	if err == nil || !strings.Contains(string(output), "release-pkg ... FAILED") ||
+		!strings.Contains(string(output), "packaging diagnostic") ||
+		strings.Contains(string(output), "successful stage noise") || strings.Contains(string(output), "release: ok") {
+		t.Fatalf("failed release: %v; output:\n%s", err, output)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "dist/unexpected-stage")); !os.IsNotExist(err) {
+		t.Fatalf("release continued after packaging failure: %v", err)
 	}
 }
 

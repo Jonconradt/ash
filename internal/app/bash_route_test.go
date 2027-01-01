@@ -233,7 +233,7 @@ func TestBashCommandNotFoundDoesNotReenterWhenAshIsMissing(t *testing.T) {
 	home := t.TempDir()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, bashPath, "--noprofile", "--norc", "-ic", string(content)+"\nSummarize my bio\n")
+	cmd := interactiveShellTestCommand(ctx, bashPath, "--noprofile", "--norc", "-ic", string(content)+"\nSummarize my bio\n")
 	cmd.Env = []string{"HOME=" + home, "PATH=", "ASH_SESSION_ID=test"}
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

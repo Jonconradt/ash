@@ -2,25 +2,27 @@
 
 .PHONY: release release-check release-clean release-build release-translate release-pkg release-validate release-notes release-publish release-watch release-dashboard release-artifacts release-build-one release-pkg-one release-validate-one release-checksums version
 
-release: UPDATE_DEPENDENCIES_ASSUME_YES := 1
-release: update-dependencies
-	@$(MAKE) --no-print-directory release-check
-	@if [[ "$(RELEASE_SKIP_LOCAL_ARTIFACTS)" != "1" ]]; then \
-		$(MAKE) --no-print-directory release-clean; \
-		$(MAKE) --no-print-directory release-build; \
+# Keep the release quiet even if the invoking shell enables ASH debug logging.
+release_step = ./scripts/dev/run-quiet.sh --errors-only "$(1)" $(MAKE) --no-print-directory V=0 VERBOSE=0 ASH_VERBOSE=0 $(1)
+
+release:
+	+@$(call release_step,update-dependencies) UPDATE_DEPENDENCIES_ASSUME_YES=1
+	+@$(call release_step,release-check)
+	+@set -e; if [[ "$(RELEASE_SKIP_LOCAL_ARTIFACTS)" != "1" ]]; then \
+		$(call release_step,release-clean); \
+		$(call release_step,release-build); \
 	fi
-	@if [[ "$(CHANNEL)" == "nightly" ]]; then \
-		echo "skipping website translation for nightly release"; \
-	else \
-		$(MAKE) --no-print-directory release-translate; \
+	+@if [[ "$(CHANNEL)" != "nightly" ]]; then \
+		$(call release_step,release-translate); \
 	fi
-	@if [[ "$(RELEASE_SKIP_LOCAL_ARTIFACTS)" != "1" ]]; then \
-		$(MAKE) --no-print-directory release-pkg; \
-		$(MAKE) --no-print-directory release-validate; \
+	+@set -e; if [[ "$(RELEASE_SKIP_LOCAL_ARTIFACTS)" != "1" ]]; then \
+		$(call release_step,release-pkg); \
+		$(call release_step,release-validate); \
 	fi
-	@$(MAKE) --no-print-directory release-notes
-	@$(MAKE) --no-print-directory release-publish
-	@$(MAKE) --no-print-directory release-watch
+	+@$(call release_step,release-notes)
+	+@$(call release_step,release-publish)
+	+@$(call release_step,release-watch)
+	@echo "release: ok"
 
 release-check: $(RELEASE_VERIFY_TARGET)
 	@if [[ -n "$$(git status --porcelain)" ]]; then \

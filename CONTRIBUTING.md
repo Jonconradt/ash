@@ -101,7 +101,7 @@ configured AI endpoint, not every `.local` name.
 
 - Run `make update-dependencies` to check the 12 pinned Makefile tools against
   their upstream stable releases and check Go against both upstream releases
-  and the local package manager. This is also the first prerequisite of
+  and the local package manager. This is also the first step of
   `make release`. Checks require network access. The standalone target asks
   for approval; `make release` automatically approves updater prompts.
   Successful Homebrew, package-manager, and Go commands print a one-line
@@ -150,7 +150,10 @@ configured AI endpoint, not every `.local` name.
   tags; dependencies still use the public proxy and checksum verification.
 - `make release` creates a beta tag; use `make release CHANNEL=stable` for a
   verified stable release branch, or `make release CHANNEL=nightly` for a
-  nightly prerelease.
+  nightly prerelease. It prints `release: ok` on success or the failed step's
+  diagnostics on error, even if the shell enables verbose logging. Run an
+  individual target with `V=1` for detailed output, or use `make
+  release-dashboard` for live workflow progress.
 - Fetch tags before publishing. Never delete or move a release tag, even after
   a failed build: Go's checksum database may already have indexed it. Nightly
   retries on the same UTC day append `.1`, `.2`, and so on; beta retries use
