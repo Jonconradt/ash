@@ -8,8 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/glamour"
-	"github.com/muesli/termenv"
+	"charm.land/glamour/v2"
 )
 
 func TestEnsureSingleTrailingNewline(t *testing.T) {
@@ -73,7 +72,7 @@ func TestRenderAssistantOutputStylesForAnsiTerminal(t *testing.T) {
 
 	// Tests run without a TTY, so glamour would otherwise fall back to its notty style.
 	newTermRenderer = func(options ...glamour.TermRendererOption) (*glamour.TermRenderer, error) {
-		return originalFactory(append(options, glamour.WithStandardStyle("dark"), glamour.WithColorProfile(termenv.TrueColor))...)
+		return originalFactory(append(options, glamour.WithStandardStyle("dark"))...)
 	}
 
 	got := renderAssistantOutput("## Features\n\n- alpha\n", true)

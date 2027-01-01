@@ -12,7 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/charmbracelet/glamour"
+	"charm.land/glamour/v2"
+	"charm.land/lipgloss/v2"
 )
 
 // startThinkingIndicator starts a spinner-like indicator on w and returns a function that stops it.
@@ -78,8 +79,12 @@ func terminalSpinnerColor() string {
 
 // renderMarkdownWithGlamour renders markdown using terminal styling for display in the CLI.
 func renderMarkdownWithGlamour(markdown string) (string, error) {
+	style := "dark"
+	if !lipgloss.HasDarkBackground(os.Stdin, os.Stdout) {
+		style = "light"
+	}
 	renderer, err := newTermRenderer(
-		glamour.WithAutoStyle(),
+		glamour.WithStandardStyle(style),
 		glamour.WithWordWrap(0),
 	)
 	if err != nil {
