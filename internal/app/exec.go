@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Jonconradt/ash/internal/localize"
@@ -212,8 +213,8 @@ func runToolPipeline(ctx context.Context, commands [][]string, display string, t
 		}
 	}
 
-	commandCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
+	commandCtx, _, timeoutState, resetIdle, cleanup := startAdaptiveToolDeadline(ctx, timeout)
+	defer cleanup()
 	pipes := make([]struct{ reader, writer *os.File }, len(sanitized)-1)
 	for i := range pipes {
 		reader, writer, err := os.Pipe()
@@ -243,10 +244,11 @@ func runToolPipeline(ctx context.Context, commands [][]string, display string, t
 		if i < len(pipes) {
 			process.Stdout = pipes[i].writer
 		}
+		process.Stderr = newAdaptiveActivityWriter(outputMax, resetIdle)
 		processes[i] = process
 	}
-	var consumerOutput bytes.Buffer
-	processes[len(processes)-1].Stdout = &consumerOutput
+	consumerOutput := newAdaptiveActivityWriter(outputMax, resetIdle)
+	processes[len(processes)-1].Stdout = consumerOutput
 	started := make([]*exec.Cmd, 0, len(processes))
 	for _, process := range processes {
 		if err := process.Start(); err != nil {
@@ -269,10 +271,19 @@ func runToolPipeline(ctx context.Context, commands [][]string, display string, t
 	}
 
 	var waitErr error
-	for _, process := range processes {
+	for i, process := range processes {
 		if err := process.Wait(); err != nil && waitErr == nil {
 			waitErr = err
 		}
+		if i < len(pipes) {
+			_ = pipes[i].writer.Close()
+		}
+		if i > 0 {
+			_ = pipes[i-1].reader.Close()
+		}
+	}
+	if timeoutError := timeoutState.timeoutError(timeout); timeoutError != "" {
+		return toolCommandResult{OK: false, Command: display, ExitCode: -1, Stderr: truncateForToolOutput(timeoutError, outputMax), Error: timeoutError, EID: "j7qQm8vN"}
 	}
 	if waitErr != nil {
 		return toolCommandResult{OK: false, Command: display, ExitCode: pipelineExitCode(waitErr), Stderr: truncateForToolOutput(waitErr.Error(), outputMax), Error: waitErr.Error(), EID: "j7qQm8vN"}
@@ -481,6 +492,97 @@ func isInteractiveStdin() bool {
 	return info.Mode()&os.ModeCharDevice != 0
 }
 
+const adaptiveToolHardTimeout = 60 * time.Second
+
+type adaptiveToolTimeoutState struct {
+	reason atomic.Int32
+}
+
+func (s *adaptiveToolTimeoutState) idle() {
+	s.reason.CompareAndSwap(0, 1)
+}
+
+func (s *adaptiveToolTimeoutState) hard() {
+	s.reason.CompareAndSwap(0, 2)
+}
+
+func (s *adaptiveToolTimeoutState) timeoutError(idleTimeout time.Duration) string {
+	switch s.reason.Load() {
+	case 1:
+		return fmt.Sprintf("command became idle for %s", idleTimeout)
+	case 2:
+		return fmt.Sprintf("command timed out after %s", adaptiveToolHardTimeout)
+	default:
+		return ""
+	}
+}
+
+type adaptiveActivityWriter struct {
+	mu        sync.Mutex
+	output    bytes.Buffer
+	limit     int
+	resetIdle func()
+	truncated bool
+}
+
+func newAdaptiveActivityWriter(limit int, resetIdle func()) *adaptiveActivityWriter {
+	return &adaptiveActivityWriter{limit: limit, resetIdle: resetIdle}
+}
+
+func (w *adaptiveActivityWriter) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	if w.limit <= 0 || w.output.Len() < w.limit {
+		remaining := len(p)
+		if w.limit > 0 && w.output.Len()+remaining > w.limit {
+			remaining = w.limit - w.output.Len()
+		}
+		if remaining > 0 {
+			_, _ = w.output.Write(p[:remaining])
+		}
+	}
+	if w.limit > 0 && w.output.Len()+len(p) > w.limit {
+		w.truncated = true
+	}
+	w.mu.Unlock()
+	w.resetIdle()
+	return len(p), nil
+}
+
+func (w *adaptiveActivityWriter) String() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	value := w.output.String()
+	if w.truncated {
+		return value + "\n...truncated..."
+	}
+	return value
+}
+
+func startAdaptiveToolDeadline(ctx context.Context, idleTimeout time.Duration) (context.Context, context.CancelFunc, *adaptiveToolTimeoutState, func(), func()) {
+	commandCtx, cancel := context.WithCancel(ctx)
+	state := &adaptiveToolTimeoutState{}
+
+	hardTimeout := adaptiveToolHardTimeout
+	idleTimer := time.AfterFunc(idleTimeout, func() {
+		state.idle()
+		cancel()
+	})
+	hardTimer := time.AfterFunc(hardTimeout, func() {
+		state.hard()
+		cancel()
+	})
+
+	resetIdle := func() {
+		idleTimer.Reset(idleTimeout)
+	}
+	cleanup := func() {
+		idleTimer.Stop()
+		hardTimer.Stop()
+		cancel()
+	}
+	return commandCtx, cancel, state, resetIdle, cleanup
+}
+
 // readAllPromptFromStdin reads all available stdin data as prompt text.
 func readAllPromptFromStdin() (string, error) {
 	data, err := io.ReadAll(os.Stdin)
@@ -492,8 +594,8 @@ func readAllPromptFromStdin() (string, error) {
 
 // runToolCommandWithInput executes a command with optional stdin and returns its captured result.
 func runToolCommandWithInput(ctx context.Context, name string, args []string, stdin string, timeout time.Duration, outputMax int) toolCommandResult {
-	commandCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
+	commandCtx, _, timeoutState, resetIdle, cleanup := startAdaptiveToolDeadline(ctx, timeout)
+	defer cleanup()
 
 	ensureManagedNodeForCalculator(name)
 	cmd := execCommandContext(commandCtx, name, args...)
@@ -502,10 +604,10 @@ func runToolCommandWithInput(ctx context.Context, name string, args []string, st
 		cmd.Stdin = strings.NewReader(stdin)
 	}
 
-	var stdout bytes.Buffer
-	var stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
+	stdout := newAdaptiveActivityWriter(outputMax, resetIdle)
+	stderr := newAdaptiveActivityWriter(outputMax, resetIdle)
+	cmd.Stdout = stdout
+	cmd.Stderr = stderr
 
 	err := cmd.Run()
 	result := toolCommandResult{
@@ -519,6 +621,11 @@ func runToolCommandWithInput(ctx context.Context, name string, args []string, st
 		return result
 	}
 
+	if timeoutError := timeoutState.timeoutError(timeout); timeoutError != "" {
+		result.ExitCode = -1
+		result.Error = timeoutError
+		return result
+	}
 	if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
 		result.ExitCode = exitErr.ExitCode()
 		result.Error = fmt.Sprintf("command exited with status %d", result.ExitCode)
@@ -536,16 +643,16 @@ func runToolCommandWithInput(ctx context.Context, name string, args []string, st
 
 // runToolCommand executes a command and returns its captured result, including output and any error details.
 func runToolCommand(ctx context.Context, name string, args []string, timeout time.Duration, outputMax int) toolCommandResult {
-	commandCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
+	commandCtx, _, timeoutState, resetIdle, cleanup := startAdaptiveToolDeadline(ctx, timeout)
+	defer cleanup()
 
 	ensureManagedNodeForCalculator(name)
 	cmd := execCommandContext(commandCtx, name, args...)
 	cmd.Env = managedRuntimeEnvironment()
-	var stdout bytes.Buffer
-	var stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
+	stdout := newAdaptiveActivityWriter(outputMax, resetIdle)
+	stderr := newAdaptiveActivityWriter(outputMax, resetIdle)
+	cmd.Stdout = stdout
+	cmd.Stderr = stderr
 
 	err := cmd.Run()
 	result := toolCommandResult{
@@ -560,6 +667,11 @@ func runToolCommand(ctx context.Context, name string, args []string, timeout tim
 		return result
 	}
 
+	if timeoutError := timeoutState.timeoutError(timeout); timeoutError != "" {
+		result.ExitCode = -1
+		result.Error = timeoutError
+		return result
+	}
 	if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
 		result.ExitCode = exitErr.ExitCode()
 		result.Error = fmt.Sprintf("command exited with status %d", result.ExitCode)

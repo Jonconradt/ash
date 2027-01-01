@@ -56,8 +56,19 @@ func TestToolExecutionAndWorkspaceHelpers(t *testing.T) {
 		}
 
 		result = runToolCommand(ctx, "sh", []string{"-c", "sleep 0.2"}, 10*time.Millisecond, 128)
-		if result.OK || result.ExitCode != -1 || !strings.Contains(result.Error, "status") && !strings.Contains(result.Error, "timed out") {
+		if result.OK || result.ExitCode != -1 || !strings.Contains(result.Error, "status") && !strings.Contains(result.Error, "timed out") && !strings.Contains(result.Error, "idle") {
 			t.Fatalf("expected command failure, got %+v", result)
+		}
+	})
+
+	t.Run("runToolCommand allows active output to reset idle timeout", func(t *testing.T) {
+		ctx := context.Background()
+		result := runToolCommand(ctx, "sh", []string{"-c", "printf first; sleep 0.03; printf second"}, 50*time.Millisecond, 128)
+		if !result.OK || result.ExitCode != 0 {
+			t.Fatalf("expected active command to complete, got %+v", result)
+		}
+		if result.Stdout != "firstsecond" {
+			t.Fatalf("unexpected stdout %q", result.Stdout)
 		}
 	})
 

@@ -346,7 +346,9 @@ Optional comma-separated denylist for commands, tools, and plugins. When unset,
 is used if present. Denied commands are blocked unconditionally.
 .TP
 .B ASH_TOOL_TIMEOUT
-Optional timeout for local tool command execution. Default is 15s.
+Optional idle timeout for local tool command execution. Output activity
+resets the timer. Default is 15s; commands may not run beyond a 60s hard
+ceiling.
 .TP
 .B ASH_TOOL_OUTPUT_MAX
 Optional maximum bytes captured from tool output. Default is 8192.
