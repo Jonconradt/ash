@@ -4,6 +4,7 @@
 package release
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -185,9 +186,6 @@ MAKE := $(MAKE) -f Makefile -f dist/steps.mk
 `, 0o644)
 			output := runFixture(t, dir, []string{"ASH_VERBOSE=1"}, "make", "--no-print-directory",
 				"-f", "Makefile", "-f", "dist/invoke.mk", "release", "CHANNEL="+channel, "RELEASE_VERIFY_TARGET=", "V=1")
-			if output != "release: ok\n" {
-				t.Fatalf("release output = %q, want just the success summary", output)
-			}
 			steps, err := os.ReadFile(filepath.Join(dir, "dist/steps.log"))
 			if err != nil {
 				t.Fatal(err)
@@ -200,12 +198,83 @@ MAKE := $(MAKE) -f Makefile -f dist/steps.mk
 			if got, expected := string(steps), strings.Join(wantSteps, " "+want+"\n")+" "+want+"\n"; got != expected {
 				t.Fatalf("release steps = %q, want %q", got, expected)
 			}
+			var progress strings.Builder
+			for _, step := range wantSteps {
+				if step == "release-watch" {
+					progress.WriteString("==> release-publish ... ok\n")
+				}
+				fmt.Fprintf(&progress, "==> %s ... ok\n", step)
+			}
+			progress.WriteString("release: ok\n")
+			if output != progress.String() {
+				t.Fatalf("release output = %q, want %q", output, progress.String())
+			}
 			head := strings.TrimSpace(runFixture(t, dir, nil, "git", "rev-parse", "HEAD"))
 			got := strings.TrimSpace(runFixture(t, dir, nil, "git", "--git-dir="+remote, "rev-parse", "refs/tags/"+want+"^{}"))
 			if got != head {
 				t.Fatalf("remote release tag points to %s, want %s", got, head)
 			}
 		})
+	}
+}
+
+func TestReleaseShowsLiveVerificationProgress(t *testing.T) {
+	_, dir := releaseFixture(t)
+	writeFixture(t, filepath.Join(dir, "dist/steps.mk"), `
+update-dependencies verify-race verify-cover verify-vet verify-staticcheck verify-security verify-fuzz verify-benchmark:
+	@:
+verify-lint:
+	@./scripts/dev/run-quiet.sh lint printf 'hidden lint chatter\n'
+verify-test:
+	@./scripts/dev/run-quiet.sh test bash dist/test-gate.sh
+release-build:
+	@touch dist/unexpected-build
+`, 0o644)
+	writeFixture(t, filepath.Join(dir, "dist/test-gate.sh"), `
+for ((i = 0; i < 100; i++)); do
+	if [[ -f dist/checkpoint-seen ]]; then
+		echo 'fixture verify failure' >&2
+		exit 42
+	fi
+	sleep 0.1
+done
+echo 'checkpoint was not delivered live' >&2
+exit 1
+`, 0o644)
+	writeFixture(t, filepath.Join(dir, "dist/invoke.mk"), "MAKE := $(MAKE) -f Makefile -f dist/steps.mk\n", 0o644)
+	cmd := fixtureCommand(dir, []string{"ASH_VERBOSE=1"}, "make", "--no-print-directory", "-f", "Makefile",
+		"-f", "dist/invoke.mk", "release", "CHANNEL=stable", "V=1")
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd.Stderr = cmd.Stdout
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	var output strings.Builder
+	scanner := bufio.NewScanner(stdout)
+	for scanner.Scan() {
+		line := scanner.Text()
+		fmt.Fprintln(&output, line)
+		if line == "==> lint ... ok" {
+			if err := os.WriteFile(filepath.Join(dir, "dist/checkpoint-seen"), nil, 0o644); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	waitErr := cmd.Wait()
+	if err := scanner.Err(); err != nil {
+		t.Fatal(err)
+	}
+	got := output.String()
+	if waitErr == nil || !strings.Contains(got, "fixture verify failure") ||
+		strings.Count(got, "==> lint ... ok\n") != 1 || strings.Contains(got, "hidden lint chatter") ||
+		strings.Contains(got, "==> release-check ... ok") || strings.Contains(got, "release: ok") {
+		t.Fatalf("release result = %v; output:\n%s", waitErr, got)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "dist/unexpected-build")); !os.IsNotExist(err) {
+		t.Fatalf("release continued after verification failure: %v", err)
 	}
 }
 

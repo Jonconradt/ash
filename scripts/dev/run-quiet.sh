@@ -10,19 +10,14 @@
 # together in a single write after the command finishes, so concurrent steps
 # (make -j) do not interleave their status lines.
 # Set V=1, VERBOSE=1, or ASH_VERBOSE=1 to stream command output.
-# --errors-only captures output regardless of verbosity and omits success lines.
 #
-# Usage: run-quiet.sh [--errors-only] <label> <command> [args...]
+# Usage: run-quiet.sh <label> <command> [args...]
 # Exit status is the command's exit status (non-zero on failure).
 
 set -u
 
-errors_only=0
 verbose=0
-if [[ "$1" == "--errors-only" ]]; then
-	errors_only=1
-	shift
-elif [[ "${V:-0}" == "1" || "${VERBOSE:-0}" == "1" || "${ASH_VERBOSE:-0}" == "1" ]]; then
+if [[ "${V:-0}" == "1" || "${VERBOSE:-0}" == "1" || "${ASH_VERBOSE:-0}" == "1" ]]; then
 	verbose=1
 fi
 
@@ -65,9 +60,7 @@ else
 	status=$?
 fi
 if [[ "$status" -eq 0 ]]; then
-	if [[ "$errors_only" == "0" ]]; then
-		printf '==> %s ... ok\n' "$label"
-	fi
+	printf '==> %s ... ok\n' "$label"
 	exit 0
 fi
 

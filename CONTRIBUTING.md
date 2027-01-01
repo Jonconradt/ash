@@ -150,8 +150,10 @@ configured AI endpoint, not every `.local` name.
   tags; dependencies still use the public proxy and checksum verification.
 - `make release` creates a beta tag; use `make release CHANNEL=stable` for a
   verified stable release branch, or `make release CHANNEL=nightly` for a
-  nightly prerelease. It prints `release: ok` on success or the failed step's
-  diagnostics on error, even if the shell enables verbose logging. Run an
+  nightly prerelease. Each completed release step and each checkpoint in the
+  default verification gate prints an `ok` line, followed by `release: ok`
+  when the release succeeds. Tool output is shown only for failed steps, even
+  if the shell enables verbose logging. Run an
   individual target with `V=1` for detailed output, or use `make
   release-dashboard` for live workflow progress.
 - Fetch tags before publishing. Never delete or move a release tag, even after

@@ -2,12 +2,19 @@
 
 .PHONY: release release-check release-clean release-build release-translate release-pkg release-validate release-notes release-publish release-watch release-dashboard release-artifacts release-build-one release-pkg-one release-validate-one release-checksums version
 
-# Keep the release quiet even if the invoking shell enables ASH debug logging.
-release_step = ./scripts/dev/run-quiet.sh --errors-only "$(1)" $(MAKE) --no-print-directory V=0 VERBOSE=0 ASH_VERBOSE=0 $(1)
+# Keep tool output quiet even if the invoking shell enables ASH debug logging.
+release_quiet_flags := V=0 VERBOSE=0 ASH_VERBOSE=0
+release_step = $(release_quiet_flags) ./scripts/dev/run-quiet.sh "$(1)" $(MAKE) --no-print-directory $(release_quiet_flags) $(1)
 
 release:
 	+@$(call release_step,update-dependencies) UPDATE_DEPENDENCIES_ASSUME_YES=1
+ifeq ($(RELEASE_VERIFY_TARGET),verify)
+# The default gate already captures tool output and reports live checkpoints.
+	@$(MAKE) --no-print-directory $(release_quiet_flags) verify
+	+@$(call release_step,release-check) RELEASE_VERIFY_TARGET=
+else
 	+@$(call release_step,release-check)
+endif
 	+@set -e; if [[ "$(RELEASE_SKIP_LOCAL_ARTIFACTS)" != "1" ]]; then \
 		$(call release_step,release-clean); \
 		$(call release_step,release-build); \
