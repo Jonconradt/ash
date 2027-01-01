@@ -59,14 +59,23 @@ if [[ "$status" -eq 0 ]]; then
 	exit 0
 fi
 
-output="$(cat "$log")"
-if [[ -z "$output" ]]; then
-	output="(no output captured)"
-fi
 signal_name=""
 if [[ "$status" -gt 128 ]]; then
 	signal_number=$((status - 128))
 	signal_name="$(kill -l "$signal_number" 2>/dev/null || true)"
+fi
+if [[ "${V:-0}" == "1" || "${VERBOSE:-0}" == "1" || "${ASH_VERBOSE:-0}" == "1" ]]; then
+	if [[ -n "$signal_name" ]]; then
+		printf '==> %s ... FAILED (exit %d, signal SIG%s)\n' "$label" "$status" "$signal_name"
+	else
+		printf '==> %s ... FAILED (exit %d)\n' "$label" "$status"
+	fi
+	exit "$status"
+fi
+
+output="$(cat "$log")"
+if [[ -z "$output" ]]; then
+	output="(no output captured)"
 fi
 if [[ -n "$signal_name" ]]; then
 	printf '==> %s ... FAILED (exit %d, signal SIG%s)\n----- %s output -----\n%s\n----- end %s output -----\n' \

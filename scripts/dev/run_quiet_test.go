@@ -75,3 +75,30 @@ func TestRunQuietReportsSignaledCommand(t *testing.T) {
 		t.Fatalf("missing signaled failure framing:\n%s", output)
 	}
 }
+
+func TestRunQuietVerboseFailureDoesNotAddCapturedOutputBlock(t *testing.T) {
+	script, err := filepath.Abs("run-quiet.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, script, "verbose", "/bin/sh", "-c", "printf 'streamed failure\\n'; exit 7")
+	cmd.Env = append(os.Environ(), "V=1")
+	output, err := cmd.CombinedOutput()
+	if err == nil {
+		t.Fatal("run-quiet.sh succeeded for failing command")
+	}
+	exitErr, ok := err.(*exec.ExitError)
+	if !ok || exitErr.ExitCode() != 7 {
+		t.Fatalf("unexpected exit error: %v; output:\n%s", err, output)
+	}
+	if !strings.Contains(string(output), "streamed failure") ||
+		!strings.Contains(string(output), "FAILED (exit 7)") {
+		t.Fatalf("missing streamed output or failure status:\n%s", output)
+	}
+	if strings.Contains(string(output), "no output captured") ||
+		strings.Contains(string(output), "----- verbose output -----") {
+		t.Fatalf("verbose failure duplicated or fabricated output:\n%s", output)
+	}
+}

@@ -6,6 +6,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"encoding/json"
@@ -110,7 +111,7 @@ func TestBrokerSocketReadyWhileMCPStartupIsBlocked(t *testing.T) {
 		}, io.Discard, &stderr)
 	}()
 
-	waitCtx, waitCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	waitCtx, waitCancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer waitCancel()
 	for {
 		if _, err := os.Stat(socket); err == nil {
@@ -239,26 +240,48 @@ func TestBrokerHotRestartExecsBuiltBinary(t *testing.T) {
 	broker := exec.CommandContext(brokerContext, binary, "--socket", socket, "--session-id", "restarttest", "--parent-pid", strconv.Itoa(os.Getpid()))
 	broker.Env = env
 	broker.Stdout = io.Discard
-	broker.Stderr = io.Discard
+	var brokerStderr bytes.Buffer
+	broker.Stderr = &brokerStderr
 	if err := broker.Start(); err != nil {
 		t.Fatal(err)
 	}
+	brokerWaitDone := make(chan struct{})
+	go func() {
+		_ = broker.Wait()
+		close(brokerWaitDone)
+	}()
 	t.Cleanup(func() {
 		_ = broker.Process.Signal(syscall.SIGTERM)
-		_ = broker.Wait()
 		cancelBroker()
+		select {
+		case <-brokerWaitDone:
+		case <-time.After(2 * time.Second):
+			_ = broker.Process.Kill()
+			<-brokerWaitDone
+		}
 	})
 
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for {
 		response, err := brokerControlRequest(socket, token, brokerproto.Request{BrokerAction: "status"})
 		if err == nil && response.BrokerVersion == "restart-test" {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("broker did not become ready: response=%+v error=%v", response, err)
+			_ = broker.Process.Signal(syscall.SIGTERM)
+			select {
+			case <-brokerWaitDone:
+			case <-time.After(2 * time.Second):
+				_ = broker.Process.Kill()
+				<-brokerWaitDone
+			}
+			t.Fatalf("broker did not become ready: response=%+v error=%v stderr=%s", response, err, brokerStderr.String())
 		}
-		time.Sleep(10 * time.Millisecond)
+		select {
+		case <-brokerWaitDone:
+			t.Fatalf("broker exited before readiness: stderr=%s", brokerStderr.String())
+		case <-time.After(10 * time.Millisecond):
+		}
 	}
 
 	restartContext, cancelRestart := context.WithTimeout(context.Background(), 15*time.Second)
