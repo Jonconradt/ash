@@ -4,7 +4,7 @@
 
 release: UPDATE_DEPENDENCIES_ASSUME_YES := 1
 release: update-dependencies
-	@$(MAKE) --no-print-directory release-check
+	@ASH_VERIFY_VERBOSE=1 $(MAKE) --no-print-directory release-check
 	@if [[ "$(RELEASE_SKIP_LOCAL_ARTIFACTS)" != "1" ]]; then \
 		$(MAKE) --no-print-directory release-clean; \
 		$(MAKE) --no-print-directory release-build; \

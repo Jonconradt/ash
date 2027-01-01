@@ -9,7 +9,7 @@
 # output of just the step that failed. The label and result are printed
 # together in a single write after the command finishes, so concurrent steps
 # (make -j) do not interleave their status lines.
-# Set V=1, VERBOSE=1, or ASH_VERBOSE=1 to stream command output.
+# Set V=1, VERBOSE=1, ASH_VERBOSE=1, or ASH_VERIFY_VERBOSE=1 to stream command output.
 #
 # Usage: run-quiet.sh <label> <command> [args...]
 # Exit status is the command's exit status (non-zero on failure).
@@ -27,7 +27,7 @@ run_command() {
 	fi
 }
 
-if [[ "${V:-0}" == "1" || "${VERBOSE:-0}" == "1" || "${ASH_VERBOSE:-0}" == "1" ]]; then
+if [[ "${V:-0}" == "1" || "${VERBOSE:-0}" == "1" || "${ASH_VERBOSE:-0}" == "1" || "${ASH_VERIFY_VERBOSE:-0}" == "1" ]]; then
 	run_command "$@"
 	exit $?
 fi
