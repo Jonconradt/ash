@@ -239,6 +239,23 @@ func runToolLoop(ctx context.Context, aiCfg aiConfig, userInput string, messages
 				metrics.addToolCall(executionSummaryToolName(toolName, call.Function.Arguments), time.Since(toolStarted))
 			}
 			resultArgs := []any{"request_id", requestIDFromContext(ctx), "name", toolName, "plugin", pluginName, "bytes", len(toolResult), "sha256", hashForLog([]byte(toolResult))}
+			var parsedResult toolCommandResult
+			if err := json.Unmarshal([]byte(toolResult), &parsedResult); err == nil {
+				resultArgs = append(resultArgs,
+					"exit_code", parsedResult.ExitCode,
+					"ok", parsedResult.OK,
+					"category", parsedResult.Category,
+					"action", parsedResult.Action,
+					"retryable", parsedResult.Retryable,
+				)
+				if !strictSecurityModeEnabled() {
+					resultArgs = append(resultArgs,
+						"command", parsedResult.Command,
+						"guidance", truncateForLog(parsedResult.Guidance),
+						"diagnostic", truncateForLog(parsedResult.Diagnostic),
+					)
+				}
+			}
 			if strictSecurityModeEnabled() {
 				resultArgs = append(resultArgs, "output_redacted", true)
 			} else {

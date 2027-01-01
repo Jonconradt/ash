@@ -703,7 +703,15 @@ func TestRunToolLoopVerboseLogsToolInvocation(t *testing.T) {
 	debugWriter = &logOutput
 
 	toolCommandRunner = func(ctx context.Context, name string, args []string, timeout time.Duration, outputMax int) toolCommandResult {
-		return toolCommandResult{OK: true, Command: "ls", ExitCode: 0, Stdout: "a\n"}
+		return toolCommandResult{
+			OK:        true,
+			Command:   "ls",
+			ExitCode:  0,
+			Category:  "success",
+			Action:    "none",
+			Retryable: false,
+			Stdout:    "a\n",
+		}
 	}
 
 	requestCount := 0
@@ -736,6 +744,12 @@ func TestRunToolLoopVerboseLogsToolInvocation(t *testing.T) {
 	}
 	if !strings.Contains(logs, `"message":"Tool invocation result"`) {
 		t.Fatalf("expected tool result debug log, got %q", logs)
+	}
+	if !strings.Contains(logs, `"exit_code":0`) ||
+		!strings.Contains(logs, `"category":"success"`) ||
+		!strings.Contains(logs, `"action":"none"`) ||
+		!strings.Contains(logs, `"retryable":false`) {
+		t.Fatalf("expected exit recovery fields in verbose tool result log, got %q", logs)
 	}
 }
 
@@ -798,7 +812,7 @@ func TestRunToolLoopStrictRedactsToolArgsAndOutput(t *testing.T) {
 	debugWriter = &logOutput
 
 	toolCommandRunner = func(ctx context.Context, name string, args []string, timeout time.Duration, outputMax int) toolCommandResult {
-		return toolCommandResult{OK: true, Command: "calculator", ExitCode: 0, Stdout: "super-secret-result"}
+		return toolCommandResult{OK: false, Command: "calculator", ExitCode: 2, Stdout: "super-secret-result"}
 	}
 
 	requestCount := 0
@@ -828,6 +842,9 @@ func TestRunToolLoopStrictRedactsToolArgsAndOutput(t *testing.T) {
 	}
 	if !strings.Contains(logs, `"output_redacted":true`) {
 		t.Fatalf("expected output_redacted marker under ASH_STRICT, got %q", logs)
+	}
+	if strings.Contains(logs, `"guidance":`) || strings.Contains(logs, `"diagnostic":`) {
+		t.Fatalf("expected guidance and diagnostic to be redacted under ASH_STRICT, got %q", logs)
 	}
 	if strings.Contains(logs, "--expr") || strings.Contains(logs, "1+1") {
 		t.Fatalf("expected tool argument values to be suppressed under ASH_STRICT, got %q", logs)

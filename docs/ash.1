@@ -399,7 +399,7 @@ or 1h. Explicit malformed or out-of-range values produce a configuration error
 instead of silently using defaults.
 .TP
 .B ASH_VERBOSE
-Optional debug logging and execution dashboard toggle. Values 1, y, yes, true, on, and debug enable it case-insensitively. The dashboard reports stage timings, tool-call count, available input/output token totals, and total realtime before exit.
+Optional debug logging and execution dashboard toggle. Values 1, y, yes, true, on, and debug enable it case-insensitively. The dashboard reports stage timings, tool-call count, available input/output token totals, and total realtime before exit. Tool-result debug entries include exit code, result status, exit category, recovery action, retryability, command, guidance, and bounded diagnostics outside strict mode.
 .TP
 .B ASH_LOG_FILE
 Optional path for debug log output when verbose logging is enabled.
