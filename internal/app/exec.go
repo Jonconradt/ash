@@ -450,6 +450,7 @@ func collectExitDiagnostic(command string) string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
+	// #nosec G204 -- name is filepath.Base of an allowlisted command; no shell is used and --help is fixed.
 	helpCmd := exec.CommandContext(ctx, name, "--help")
 	output, err := helpCmd.CombinedOutput()
 	if err == nil || len(output) > 0 {
@@ -462,6 +463,7 @@ func collectExitDiagnostic(command string) string {
 
 	ctx, cancel = context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
+	// #nosec G204 -- man is fixed and name is filepath.Base of an allowlisted command; no shell is used.
 	manCmd := exec.CommandContext(ctx, "man", name)
 	output, err = manCmd.CombinedOutput()
 	if err == nil || len(output) > 0 {

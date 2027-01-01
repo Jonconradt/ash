@@ -611,11 +611,11 @@ func hardenPrivateDirectory(root string) error {
 		}
 
 		if d.IsDir() {
-			// #nosec G302 -- directories in the workspace need restricted access for the current user only.
 			relativePath, err := filepath.Rel(root, path)
 			if err != nil {
 				return err
 			}
+			// #nosec G302 -- directories in the workspace need owner-only 0700 access.
 			return rootDir.Chmod(relativePath, 0o700)
 		}
 		if mode.IsRegular() {
