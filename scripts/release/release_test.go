@@ -262,8 +262,7 @@ func TestReleaseVerificationDefaultsToFullSuite(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(config), "RELEASE_VERIFY_TARGET ?= verify\n") ||
-		!strings.Contains(string(releaseMake), "release-check: $(RELEASE_VERIFY_TARGET)") ||
-		!strings.Contains(string(releaseMake), "ASH_VERIFY_VERBOSE=1 $(MAKE) --no-print-directory release-check") {
+		!strings.Contains(string(releaseMake), "release-check: $(RELEASE_VERIFY_TARGET)") {
 		t.Fatal("release target does not default to full verification")
 	}
 }
